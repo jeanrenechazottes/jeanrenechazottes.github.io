@@ -1,0 +1,224 @@
+/* Site de Jean-René Chazottes — feuille de style unique */
+
+:root {
+  --ink: #1f2328;
+  --muted: #5d636a;
+  --paper: #fbfaf7;
+  --paper-2: #f3f0e8;
+  --rule: #d8d2c4;
+  --link: #1f4e79;
+  --link-hover: #7a2e1f;
+  --band: #26313e;
+  --band-ink: #f3efe6;
+  --measure: 46rem;
+}
+
+* { box-sizing: border-box; }
+
+html { font-size: 106.25%; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua",
+               "URW Palladio L", "TeX Gyre Pagella", Georgia, serif;
+  line-height: 1.6;
+  font-kerning: normal;
+  text-rendering: optimizeLegibility;
+  -webkit-text-size-adjust: 100%;
+}
+
+a {
+  color: var(--link);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+  text-decoration-color: rgba(31, 78, 121, 0.35);
+}
+a:hover { color: var(--link-hover); text-decoration-color: currentColor; }
+
+/* ---------- Bandeau ----------
+   Pour ajouter la bannière plus tard : déposer l'image sous assets/banner.jpg
+   et décommenter les trois lignes « background-image » ci-dessous. */
+.masthead {
+  background-color: var(--band);
+  color: var(--band-ink);
+  /* background-image: linear-gradient(rgba(20, 26, 34, 0.55), rgba(20, 26, 34, 0.55)), url("banner.jpg"); */
+  /* background-size: cover; */
+  /* background-position: center; */
+}
+.masthead-inner {
+  position: relative;
+  max-width: var(--measure);
+  margin: 0 auto;
+  padding: 2.6rem 1.25rem 2.2rem;
+}
+.site-name {
+  margin: 0;
+  font-size: 2.15rem;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+}
+.site-name a { color: inherit; text-decoration: none; }
+.site-role {
+  margin: 0.45rem 0 0;
+  font-style: italic;
+  color: #d2cbbb;
+}
+.masthead .lang {
+  position: absolute;
+  top: 0.9rem;
+  right: 1.25rem;
+  color: #d2cbbb;
+  font-style: italic;
+  font-size: 0.95rem;
+  text-decoration-color: rgba(210, 203, 187, 0.5);
+}
+.masthead .lang:hover { color: #fff; }
+
+/* ---------- Navigation ---------- */
+.site-nav {
+  background: var(--paper-2);
+  border-bottom: 1px solid var(--rule);
+}
+.nav-inner {
+  max-width: var(--measure);
+  margin: 0 auto;
+  padding: 0.55rem 1.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.3rem 1.2rem;
+}
+.site-nav ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.1rem;
+  line-height: 1.9;
+}
+.site-nav ul a {
+  color: var(--ink);
+  text-decoration: none;
+  font-variant: small-caps;
+  letter-spacing: 0.04em;
+  padding-bottom: 1px;
+}
+.site-nav ul a:hover { color: var(--link-hover); }
+.site-nav ul a[aria-current="page"] { border-bottom: 2px solid var(--ink); }
+
+/* ---------- Image de l'accueil ---------- */
+.banner { max-width: 72rem; margin: 1.6rem auto 0; padding: 0 1.25rem; }
+.banner img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); }
+.banner figcaption {
+  margin-top: 0.4rem;
+  font-size: 0.85rem;
+  font-style: italic;
+  color: var(--muted);
+  text-align: right;
+}
+
+/* ---------- Contenu ---------- */
+main {
+  max-width: var(--measure);
+  margin: 0 auto;
+  padding: 2rem 1.25rem 3rem;
+}
+h1 {
+  font-size: 1.75rem;
+  font-weight: normal;
+  letter-spacing: 0.01em;
+  margin: 0.2rem 0 1.1rem;
+}
+h2 {
+  font-size: 1.3rem;
+  font-weight: normal;
+  font-variant: small-caps;
+  letter-spacing: 0.05em;
+  margin: 2.4rem 0 0.8rem;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid var(--rule);
+}
+h3 { font-size: 1.05rem; font-weight: 600; margin: 1.6rem 0 0.5rem; }
+p { margin: 0.6rem 0; }
+ul { padding-left: 1.2rem; }
+li { margin: 0.4rem 0; }
+cite { font-style: italic; }
+address { font-style: normal; }
+
+.lead { font-size: 1.08rem; }
+.note { color: var(--muted); }
+.toc { color: var(--muted); font-size: 0.95rem; margin: -0.3rem 0 1.4rem; }
+.toc a { white-space: nowrap; }
+
+.columns { columns: 2 17rem; column-gap: 2rem; }
+.columns li { break-inside: avoid; margin: 0.2rem 0; }
+.columns .note { font-size: 0.95em; }
+
+/* Publications */
+.pubs li { margin: 0.6rem 0; }
+.pubs .venue { white-space: normal; }
+.pubs .links { white-space: nowrap; }
+.year-group {
+  display: grid;
+  grid-template-columns: 3.4rem 1fr;
+  gap: 0 1rem;
+  border-top: 1px dotted var(--rule);
+  padding: 0.35rem 0;
+}
+.year-group h3 {
+  margin: 0.6rem 0 0;
+  font-weight: normal;
+  color: var(--muted);
+}
+.year-group ul { margin: 0; padding: 0; list-style: none; }
+
+/* CV */
+.cv { list-style: none; padding: 0; }
+.cv li {
+  display: grid;
+  grid-template-columns: 7.5rem 1fr;
+  gap: 1rem;
+  margin: 0.35rem 0;
+}
+.cv .when { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Pied de page */
+footer { border-top: 1px solid var(--rule); color: var(--muted); font-size: 0.88rem; }
+footer .inner {
+  max-width: var(--measure);
+  margin: 0 auto;
+  padding: 1rem 1.25rem 2rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.4rem 1.5rem;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px; height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  html { font-size: 100%; }
+  .site-name { font-size: 1.75rem; }
+  .masthead-inner { padding: 1.8rem 1.1rem 1.5rem; }
+  .masthead .lang { top: 0.6rem; right: 1.1rem; }
+  .masthead-inner { padding-top: 2.2rem; }
+  .year-group { grid-template-columns: 1fr; }
+  .cv li { grid-template-columns: 1fr; gap: 0; }
+}
+
+@media print {
+  .masthead { background: none; color: #000; }
+  .site-role { color: #333; }
+  .site-nav { display: none; }
+  a { color: inherit; text-decoration: none; }
+}
