@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Good years and bad years: branching in a random environment</title>
+<!--
+  Experiment 7.1 of the notes "Branching Processes: Extinction, Survival and Growth" (Chapter 7).
+  Self-contained: no library, no network. Open the file in any recent browser.
+  Model: year k has offspring mean m_k = a (probability p) or b (probability 1-p), independently.
+  Given the year, individuals reproduce independently, with the geometric law of mean m_k on {0,1,2,...}.
+  Exact formula used: P(Z_N > 0 | environment) = 1 / sum_{k=0}^{N} exp(-S_k),  S_k = log m_1 + ... + log m_k.
+-->
+<style>
+:root{
+  --surface:#fff; --page:#F7F8FA; --ink:#18202E; --ink2:#5B6576; --rule:#D5DAE2; --grid:#E9ECF1;
+  --blue:#2C5BA8; --red:#C8432B; --good:#E6BD62; --bad:#5B6576; --wash:#EEF3F8;
+}
+@media (prefers-color-scheme:dark){:root{
+  --surface:#161B24; --page:#0F131A; --ink:#E8ECF2; --ink2:#A3ADBD; --rule:#343D4C; --grid:#252C38;
+  --blue:#5E8FDB; --red:#D9654A; --good:#C79A3A; --bad:#7C8798; --wash:#1D2532;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:17px/1.5 Palatino,"Palatino Linotype","Book Antiqua",Georgia,serif}
+main{max-width:1160px;margin:0 auto;padding:28px 20px 60px}
+h1{font-size:29px;line-height:1.2;margin:0 0 8px;text-wrap:balance}
+h2{font:600 15px/1.35 system-ui,sans-serif;margin:0 0 2px}
+p{margin:0 0 12px;max-width:72ch}
+.sub{font:13px/1.45 system-ui,sans-serif;color:var(--ink2);margin:0 0 8px;max-width:none}
+.controls{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:14px 16px;margin:18px 0 14px;font:14px/1.4 system-ui,sans-serif}
+.row{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:end}
+.row label{display:block;flex:1 1 170px;min-width:150px}
+.row label b{font-weight:600;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--blue);margin:6px 0 0;height:22px}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center;color:var(--ink2)}
+button{font:14px system-ui,sans-serif;color:var(--ink);background:var(--surface);border:1px solid var(--rule);border-radius:5px;padding:7px 12px;cursor:pointer;min-height:36px}
+button:hover{background:var(--wash)}
+button[aria-pressed=true]{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+button:focus-visible,input:focus-visible,summary:focus-visible,canvas:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+button.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px;margin:0 0 14px}
+.stat{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:11px 14px;font:13px/1.4 system-ui,sans-serif;color:var(--ink2)}
+.stat strong{display:block;font-size:22px;line-height:1.3;color:var(--ink);font-weight:600}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:14px 16px 12px;min-width:0;position:relative}
+canvas{display:block;width:100%;height:300px;touch-action:pan-y}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font:13px system-ui,sans-serif;color:var(--ink2);margin:0 0 6px;min-height:20px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend em{font-style:normal}
+.legend i{width:20px;height:0;border-top:2px solid;display:inline-block}
+.legend i.box{width:10px;height:10px;border:0}
+.seg{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}
+.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--rule);border-radius:5px;padding:7px 10px;font:12.5px/1.5 system-ui,sans-serif;color:var(--ink2);box-shadow:0 2px 8px rgba(0,0,0,.12);display:none;white-space:nowrap;z-index:2}
+.tip b{color:var(--ink);font-variant-numeric:tabular-nums}
+.ask{margin-top:26px}
+.ask h2{font-size:18px;margin-bottom:8px}
+details{border-top:1px solid var(--rule);padding:10px 0}
+summary{cursor:pointer}
+details p{margin:8px 0 0}
+table{border-collapse:collapse;font:13px system-ui,sans-serif;font-variant-numeric:tabular-nums;margin-top:8px}
+th,td{padding:4px 14px 4px 0;text-align:right;border-bottom:1px solid var(--grid)}
+th{color:var(--ink2);font-weight:600;vertical-align:bottom}
+.tw{overflow-x:auto}
+.foot{font:13px/1.5 system-ui,sans-serif;color:var(--ink2);margin-top:22px}
+sup{line-height:0}
+</style>
+</head>
+<body>
+<main>
+<h1>Good years and bad years</h1>
+<p>Every year is good with probability <i>p</i> and bad otherwise, and the whole population shares it. In a good year each individual leaves <i>a</i> offspring on average, in a bad year <i>b</i>, with a geometric law in both cases. Each population starts from one individual. Before you move anything, look at the first two numbers below and guess: will these populations live or die?</p>
+
+<div class="controls">
+  <div class="row">
+    <label for="a">Good year, <i>a</i> = <b id="va"></b><input id="a" type="range" min="1" max="5" step="0.05"></label>
+    <label for="b">Bad year, <i>b</i> = <b id="vb"></b><input id="b" type="range" min="0.05" max="1.5" step="0.05"></label>
+    <label for="p">Probability of a good year, <i>p</i> = <b id="vp"></b><input id="p" type="range" min="0" max="1" step="0.01"></label>
+    <label for="N">Number of years, <i>N</i> = <b id="vN"></b><input id="N" type="range" min="20" max="200" step="10"></label>
+  </div>
+  <div class="presets"><button class="primary" id="draw">Draw again</button><span>Try:</span>
+    <button data-s="3,0.25,0.5">a mean that misleads</button>
+    <button data-s="1.6,1.6,0.5">the same mean, no randomness</button>
+    <button data-s="3,0.5,0.5">more forgiving bad years</button>
+    <button data-s="1.2,0.5,0.5">mild years</button>
+  </div>
+</div>
+
+<div class="stats" aria-live="polite">
+  <div class="stat">Mean population, each year<strong id="sMean"></strong><span id="sMean2"></span></div>
+  <div class="stat">Typical population, each year<strong id="sTyp"></strong><span id="sTyp2"></span></div>
+  <div class="stat">Fate<strong id="sFate"></strong><span id="sFate2"></span></div>
+</div>
+
+<div class="grid">
+  <section class="card">
+    <h2>300 populations, each with its own sequence of years</h2>
+    <p class="sub">Population size, logarithmic scale</p>
+    <div class="legend"><span><i style="border-color:var(--blue)"></i><em>a population</em></span><span><i style="border-color:var(--red);border-top-style:dashed"></i><em>mean, E[Z<sub>n</sub>]</em></span><span><i style="border-color:var(--ink);border-top-style:dotted"></i><em>typical size, exp(n E[log m])</em></span></div>
+    <canvas id="c1" tabindex="0" role="img" aria-label="Trajectories of 300 populations on a logarithmic scale, with the mean and the typical size"></canvas><div class="tip"></div>
+  </section>
+  <section class="card">
+    <h2>Probability of being alive after <i>n</i> years</h2>
+    <p class="sub">Averaged over the environment, logarithmic scale</p>
+    <div class="legend"><span><i style="border-color:var(--blue)"></i><em>from the exact formula</em></span><span><i class="box" style="background:var(--ink);border-radius:50%"></i><em>simulated populations</em></span><span><i style="border-color:var(--red);border-top-style:dashed"></i><em>bound γ<sup>n</sup></em></span></div>
+    <canvas id="c2" tabindex="0" role="img" aria-label="Survival probability as a function of the number of years"></canvas><div class="tip"></div>
+  </section>
+  <section class="card">
+    <h2>One sequence of years, shared by 60 populations</h2>
+    <p class="sub" id="envtext"></p>
+    <div class="seg"><button id="e0" aria-pressed="true">Any environment</button><button id="e1" aria-pressed="false">Environment of a survivor</button><button id="enew">Another one</button></div>
+    <div class="legend"><span><i style="border-color:var(--blue)"></i><em>a population</em></span><span><i style="border-color:var(--red)"></i><em>their mean, exp(S<sub>n</sub>)</em></span><span><i class="box" style="background:var(--good)"></i><em>good year</em></span><span><i class="box" style="background:var(--bad)"></i><em>bad year</em></span></div>
+    <canvas id="c4" tabindex="0" role="img" aria-label="Sixty populations in one shared environment, with the random walk S_n"></canvas><div class="tip"></div>
+  </section>
+  <section class="card">
+    <h2>What decides the rate: the function β ↦ E[m<sup>β</sup>]</h2>
+    <p class="sub" id="regtext"></p>
+    <div class="legend"><span><i style="border-color:var(--blue)"></i><em>E[m<sup>β</sup>]</em></span><span><i class="box" style="background:var(--red);border-radius:50%"></i><em>γ, its minimum on [0, 1]</em></span></div>
+    <canvas id="c3" tabindex="0" role="img" aria-label="Graph of beta maps to the mean of m to the power beta, with its minimum between 0 and 1"></canvas><div class="tip"></div>
+  </section>
+</div>
+
+<section class="ask">
+  <h2>Three things to try</h2>
+  <details><summary>Start from “a mean that misleads”. The mean population grows by 62% a year. How many of the 300 populations are alive at the end?</summary>
+  <p>A few, often fewer than ten after 60 years. The slope of a typical population is E[log m], here ½ log ¾, which is negative, and extinction is certain. The mean is carried by sequences of years so favourable that 300 populations are far too few to meet one.</p></details>
+  <details><summary>Now “the same mean, no randomness”. What has changed, and what has not?</summary>
+  <p>The mean of m is almost the same, 1.6 instead of 1.625, but every year is alike. The two dashed lines coincide, and more than a third of the populations survive: for a geometric law of mean m, the probability is 1 − 1/m. The randomness of individuals kills early or not at all. The randomness of the years can kill at any time.</p></details>
+  <details><summary>In the third panel, compare “any environment” with “environment of a survivor”. Which years has the survivor met?</summary>
+  <p>More good years than usual, above all at the beginning, when the population is small. Repeat the comparison with “mild years”, and watch the red curve. In the first case (weakly subcritical), the survivor's environment is a favourable one: its red curve usually ends well above 1, and often a quarter of the populations live through it. In the second (strongly subcritical), the red curve still goes down, and even in that environment survival has a probability below one in a thousand. There, a long life is owed less to the years than to the luck of a few individuals.</p></details>
+  <details><summary>The numbers behind the first two panels</summary><div class="tw"><table id="tab"></table></div></details>
+</section>
+
+<p class="foot">The exact formula: given the years, a population founded by one individual is alive after N years with probability 1 / (e<sup>−S<sub>0</sub></sup> + e<sup>−S<sub>1</sub></sup> + … + e<sup>−S<sub>N</sub></sup>), where S<sub>k</sub> is the sum of the logarithms of the first k yearly means. It holds for geometric laws. For other laws it becomes a pair of bounds of the same form. Experiment 7.1 of the lecture notes <i>Branching Processes: Extinction, Survival and Growth</i>, by Jean-René Chazottes.</p>
+</main>
+
+<script>
+"use strict";
+// ------------------------------------------------------------------ random numbers
+let seed=20261227;
+function rng(s){return function(){s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+let U=rng(seed);
+function normal(){let u;do{u=U()}while(u===0);return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*U())}
+function gamma(k){ // Marsaglia--Tsang, shape k>=1, scale 1
+  if(k>1e8)return k+Math.sqrt(k)*normal();
+  const d=k-1/3,c=1/Math.sqrt(9*d);
+  for(;;){let x,v;do{x=normal();v=1+c*x}while(v<=0);v=v*v*v;const u=U();
+    if(u>0&&Math.log(u)<0.5*x*x+d-d*v+d*Math.log(v))return d*v}
+}
+function poisson(l){
+  if(l<=0)return 0;
+  if(l<60){const L=Math.exp(-l);let k=0,q=U();while(q>L){k++;q*=U()}return k}
+  if(l>1e15)return l;
+  return Math.max(0,Math.round(l+Math.sqrt(l)*normal()));
+}
+// The sum of z geometric variables of mean m is Poisson with a Gamma(z) mean, times m.
+function next(z,m){return z===0?0:poisson(m*gamma(z))}
+
+// ------------------------------------------------------------------ state
+const $=id=>document.getElementById(id);
+const P={a:3,b:0.25,p:0.5,N:60};
+let envMode=0,D={};
+function theory(){
+  const la=Math.log(P.a),lb=Math.log(P.b),f=t=>P.p*Math.exp(t*la)+(1-P.p)*Math.exp(t*lb);
+  const Em=f(1),El=P.p*la+(1-P.p)*lb,D1=P.p*P.a*la+(1-P.p)*P.b*lb;
+  let lo=0,hi=1;for(let i=0;i<90;i++){const u=lo+(hi-lo)/3,v=hi-(hi-lo)/3;if(f(u)<f(v))hi=v;else lo=u}
+  let be=(lo+hi)/2;if(El>=0)be=0;else if(D1<=0)be=1;
+  return{la,lb,f,Em,El,D1,be,ga:f(be)};
+}
+function envDraw(N){const e=new Float64Array(N);for(let k=0;k<N;k++)e[k]=U()<P.p?P.a:P.b;return e}
+function survival(e,N){let S=0,t=1;for(let k=0;k<N;k++){S+=Math.log(e[k]);t+=Math.exp(-S)}return 1/t}
+function path(e,N){const z=new Float64Array(N+1);z[0]=1;for(let k=0;k<N;k++)z[k+1]=next(z[k],e[k]);return z}
+
+function simulate(){
+  const N=P.N,T=theory();U=rng(seed);
+  const pops=[];for(let i=0;i<300;i++)pops.push(path(envDraw(N),N));
+  // survival, averaged over environments with the exact formula
+  const M=20000,ex=new Float64Array(N+1);
+  for(let i=0;i<M;i++){let S=0,t=1;ex[0]++;for(let k=1;k<=N;k++){S+=U()<P.p?T.la:T.lb;t+=Math.exp(-S);ex[k]+=1/t}}
+  for(let k=0;k<=N;k++)ex[k]/=M;
+  // survival, by brute force
+  const Q=6000,al=new Float64Array(N+1);
+  for(let i=0;i<Q;i++){let z=1;al[0]++;for(let k=1;k<=N&&z>0;k++){z=next(z,U()<P.p?P.a:P.b);if(z>0)al[k]++;if(z>1e9){for(let j=k+1;j<=N;j++){z=next(z,U()<P.p?P.a:P.b);if(z>0)al[j]++}break}}}
+  for(let k=0;k<=N;k++)al[k]/=Q;
+  D={N,T,pops,ex,al,Q,M};
+}
+function drawEnv(){
+  const N=P.N;U=rng(seed*7+13+envSeed);
+  let e;
+  if(envMode===0)e=envDraw(N);
+  else{ // law of the environment given survival: weight 1/sum exp(-S_k), by resampling
+    const c=[],w=[];let W=0;for(let i=0;i<6000;i++){const x=envDraw(N),s=survival(x,N);c.push(x);W+=s;w.push(W)}
+    const u=U()*W;let i=0;while(w[i]<u)i++;e=c[i];
+  }
+  const S=new Float64Array(N+1);for(let k=0;k<N;k++)S[k+1]=S[k]+Math.log(e[k]);
+  const pops=[];for(let i=0;i<60;i++)pops.push(path(e,N));
+  let alive=0;const R=4000;for(let i=0;i<R;i++){let z=1;for(let k=0;k<N&&z>0&&z<1e7;k++)z=next(z,e[k]);if(z>0)alive++}
+  let g=0;for(const x of e)if(x===P.a)g++;
+  D.env={e,S,pops,q:survival(e,N),f:alive/R,good:g};
+}
+let envSeed=0;
+
+// ------------------------------------------------------------------ plotting
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function plot(id,x0,x1,y0,y1,opt){
+  const c=$(id),r=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1;
+  c.width=Math.round(r.width*dpr);c.height=Math.round(r.height*dpr);
+  const g=c.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);
+  const L=46,R=12,T=8,B=34+(opt.strip||0),w=r.width-L-R,h=r.height-T-B;
+  const X=x=>L+(x-x0)/(x1-x0)*w,Y=y=>T+(y1-y)/(y1-y0)*h;
+  g.font="12px system-ui,sans-serif";g.lineWidth=1;
+  g.textAlign="right";g.textBaseline="middle";
+  for(const[t,s]of opt.yt){g.strokeStyle=css("--grid");g.beginPath();g.moveTo(L,Math.round(Y(t))+.5);g.lineTo(L+w,Math.round(Y(t))+.5);g.stroke();g.fillStyle=css("--ink2");sup(g,s,L-7,Y(t))}
+  g.textAlign="center";g.textBaseline="top";g.fillStyle=css("--ink2");
+  for(const[t,s]of opt.xt)g.fillText(s,X(t),T+h+(opt.strip||0)+5);
+  g.textAlign="right";g.fillText(opt.xl,L+w,T+h+(opt.strip||0)+19);
+  g.strokeStyle=css("--rule");g.beginPath();g.moveTo(L,T+h+.5);g.lineTo(L+w,T+h+.5);g.stroke();
+  return{g,X,Y,L,T,w,h,x0,x1,y0,y1,c};
+}
+function sup(g,s,x,y){ // "10^3" with a true superscript
+  const i=s.indexOf("^");if(i<0){g.fillText(s,x,y);return}
+  const u=s.slice(i+1);g.save();g.font="9.5px system-ui,sans-serif";const wu=g.measureText(u).width;g.fillText(u,x,y-4);g.restore();g.fillText(s.slice(0,i),x-wu,y+1);
+}
+function clipLine(q,pts,color,width,dash,alpha){
+  const g=q.g;g.save();g.beginPath();g.rect(q.L,q.T,q.w,q.h+1);g.clip();
+  g.globalAlpha=alpha||1;g.strokeStyle=color;g.lineWidth=width;g.setLineDash(dash||[]);g.lineJoin="round";g.beginPath();
+  pts.forEach((p,i)=>i?g.lineTo(q.X(p[0]),q.Y(p[1])):g.moveTo(q.X(p[0]),q.Y(p[1])));g.stroke();g.restore();
+}
+function ticks(lo,hi){const s=Math.max(1,Math.ceil((hi-lo)/6)),o=[];for(let t=Math.ceil(lo/s)*s;t<=hi;t+=s)o.push([t,t===0?"1":t===1?"10":"10^"+String(t).replace("-","−")]);return o}
+function xt(N){const s=N<=40?10:N<=100?20:40,o=[];for(let t=0;t<=N;t+=s)o.push([t,String(t)]);return o}
+const LG=Math.LN10,DEAD=-0.55;
+function traj(z,N){const o=[];for(let k=0;k<=N;k++){if(z[k]===0){o.push([k,DEAD]);break}o.push([k,Math.log10(z[k])])}return o}
+const Q={};
+function draw1(){
+  const{N,T,pops}=D;let mx=0;for(const z of pops)for(const v of z)if(v>mx)mx=v;
+  const me=N*Math.log10(T.Em),top=Math.max(3,Math.min(Math.log10(mx)+3,Math.max(Math.log10(mx),me))+.4);
+  const q=Q.c1=plot("c1",0,N,-.8,top,{yt:[...ticks(0,top),[DEAD,"dead"]],xt:xt(N),xl:"years"});
+  for(const z of pops)clipLine(q,traj(z,N),css("--blue"),1,[],.32);
+  clipLine(q,[[0,0],[N,me]],css("--red"),2,[7,5]);
+  clipLine(q,[[0,0],[N,N*T.El/LG]],css("--ink"),2,[2,4]);
+}
+function draw2(){
+  const{N,T,ex,al,Q:QQ}=D;const lo=Math.min(-1,Math.max(-9,Math.floor(Math.log10(Math.max(1e-300,ex[N]))-.2)));
+  const q=Q.c2=plot("c2",0,N,lo,.08,{yt:ticks(lo,0),xt:xt(N),xl:"years"});
+  const o=[];for(let k=0;k<=N;k++)o.push([k,Math.log10(ex[k])]);
+  clipLine(q,[[0,0],[N,N*Math.log10(T.ga)]],css("--red"),2,[7,5]);
+  clipLine(q,o,css("--blue"),2);
+  const g=q.g,st=Math.max(1,Math.round(N/20));
+  for(let k=st;k<=N;k+=st)if(al[k]*QQ>=5){g.beginPath();g.arc(q.X(k),q.Y(Math.log10(al[k])),4,0,7);g.fillStyle=css("--surface");g.fill();g.beginPath();g.arc(q.X(k),q.Y(Math.log10(al[k])),3,0,7);g.fillStyle=css("--ink");g.fill()}
+}
+function draw3(){
+  const{T}=D,o=[];let mx=1,mn=T.ga;for(let i=0;i<=120;i++){const t=1.2*i/120,v=T.f(t);o.push([t,v]);mx=Math.max(mx,v);mn=Math.min(mn,v)}
+  const pad=Math.max(.03,(mx-mn)*.12),y0=Math.max(0,mn-1.8*pad),y1=mx+pad,yt=[],s=(y1-y0)>1.2?.5:(y1-y0)>.5?.2:(y1-y0)>.2?.1:.05;
+  for(let t=Math.ceil(y0/s)*s;t<=y1;t+=s)yt.push([t,t.toFixed(s<.1?2:1)]);
+  const q=Q.c3=plot("c3",0,1.2,y0,y1,{yt,xt:[[0,"0"],[.25,"0.25"],[.5,"0.5"],[.75,"0.75"],[1,"1"]],xl:"β"});
+  const g=q.g;g.strokeStyle=css("--rule");g.lineWidth=1;g.beginPath();g.moveTo(q.X(1),q.T);g.lineTo(q.X(1),q.T+q.h);g.stroke();
+  clipLine(q,o,css("--blue"),2);
+  const x=q.X(T.be),y=q.Y(T.ga);g.beginPath();g.arc(x,y,7,0,7);g.fillStyle=css("--surface");g.fill();g.beginPath();g.arc(x,y,5,0,7);g.fillStyle=css("--red");g.fill();
+  g.fillStyle=css("--ink");g.font="13px system-ui,sans-serif";g.textBaseline="top";g.textAlign=T.be>.6?"right":"left";g.fillText("γ = "+T.ga.toFixed(4)+" at β = "+T.be.toFixed(2),x+(T.be>.6?-10:10),y+7);
+}
+function draw4(){
+  const{N,env}=D;let mx=0,lo=0;for(const z of env.pops)for(const v of z)if(v>mx)mx=v;
+  let hi=0;for(const s of env.S){hi=Math.max(hi,s/LG);lo=Math.min(lo,s/LG)}
+  const top=Math.max(2,hi,Math.log10(mx||1))+.3,bot=Math.max(-6,Math.min(-.8,lo-.3));
+  const yt=ticks(Math.min(0,Math.ceil(bot)),top).filter(t=>t[0]>=0||t[0]<=-1);if(bot>-1)yt.push([DEAD,"dead"]);
+  const q=Q.c4=plot("c4",0,N,bot,top,{yt,xt:xt(N),xl:"years",strip:16});
+  const g=q.g,cw=q.w/N;for(let k=0;k<N;k++){g.fillStyle=css(env.e[k]===P.a?"--good":"--bad");g.fillRect(q.X(k)+(cw>4?.5:0),q.T+q.h+4,Math.max(1,cw-(cw>4?1:0)),10)}
+  for(const z of env.pops)clipLine(q,traj(z,N),css("--blue"),1,[],.45);
+  const o=[];for(let k=0;k<=N;k++)o.push([k,env.S[k]/LG]);clipLine(q,o,css("--red"),2.2);
+}
+const f3=x=>x>=.001?x.toFixed(x>=.1?3:4):x.toExponential(1).replace("e-","·10⁻").replace(/⁻(\d+)/,(m,d)=>"⁻"+[...d].map(c=>"⁰¹²³⁴⁵⁶⁷⁸⁹"[c]).join(""));
+const big=x=>x<1e4?(x<10?x.toFixed(2):Math.round(x).toLocaleString("en-GB")):x.toExponential(1).replace(/e\+(\d+)/,(m,d)=>"·10"+[...d].map(c=>"⁰¹²³⁴⁵⁶⁷⁸⁹"[c]).join(""));
+function text(){
+  const{T,N,pops}=D;
+  for(const k of["a","b"])$("v"+k).textContent=P[k].toFixed(2);$("vp").textContent=P.p.toFixed(2);$("vN").textContent=N;
+  for(const k in P)$(k).value=P[k];
+  $("sMean").textContent="× "+T.Em.toFixed(3);$("sMean2").textContent="E[m] = "+T.Em.toFixed(3);
+  $("sTyp").textContent="× "+Math.exp(T.El).toFixed(3);$("sTyp2").textContent="E[log m] = "+T.El.toFixed(3).replace("-","−");
+  const n=pops.filter(z=>z[N]>0).length,flat=Math.abs(T.El)<1e-9;
+  const deg=P.a===P.b||P.p===0||P.p===1;
+  $("sFate").textContent=T.El>1e-9?"Survival is possible":"Extinction is certain";
+  $("sFate2").textContent=n+" of these 300 populations are alive after "+N+" years";
+  let r;
+  if(T.El>1e-9)r="Supercritical: E[log m] > 0. The curve leaves β = 0 upwards, γ = 1, and the survival probability has a positive limit.";
+  else if(flat)r=deg?"Critical, in a constant environment: survival decays like 1/n.":"Critical: E[log m] = 0. Survival decays like 1/√n, more slowly than the 1/n of a constant environment.";
+  else if(deg)r="A constant environment: the subcritical Galton–Watson process, whose survival decays like mⁿ.";
+  else if(T.D1>1e-9)r="Weakly subcritical: the minimum is inside (0, 1), so γ is smaller than E[m]. Survivors have lived through a favourable environment.";
+  else if(T.D1<-1e-9)r="Strongly subcritical: the minimum is at β = 1 and γ = E[m], as in a constant environment. Survivors have been lucky in an environment that remains hostile.";
+  else r="Intermediately subcritical: the minimum falls exactly at β = 1.";
+  $("regtext").textContent=r;
+  const rows=[["Years","Mean E[Zₙ]","Typical size","Alive (formula)","Alive ("+D.Q+" runs)"]];
+  for(let i=0;i<=10;i++){const k=Math.round(i*N/10);rows.push([k,big(Math.pow(T.Em,k)),f3(Math.min(1e99,Math.exp(k*T.El))),f3(D.ex[k]),f3(D.al[k])]);if(Math.exp(k*T.El)>=10)rows[i+1][2]=big(Math.exp(k*T.El));if(D.al[k]===0)rows[i+1][4]="0"}
+  const t=$("tab");t.textContent="";rows.forEach((r,i)=>{const tr=t.insertRow();r.forEach(c=>{const d=document.createElement(i?"td":"th");d.textContent=c;tr.appendChild(d)})});
+}
+function envText(){const v=D.env;$("envtext").textContent=v.good+" good years out of "+D.N+". In this environment a population is alive at the end with probability "+f3(v.q)+" (formula), "+(v.f?f3(v.f):"0")+" (4000 runs).";
+  $("e0").setAttribute("aria-pressed",envMode===0);$("e1").setAttribute("aria-pressed",envMode===1)}
+function paint(){draw1();draw2();draw3();draw4()}
+function run(){simulate();drawEnv();text();envText();paint()}
+let pend=0;function later(){if(!pend)pend=requestAnimationFrame(()=>{pend=0;run()})}
+
+// ------------------------------------------------------------------ controls and tooltips
+for(const k in P)$(k).addEventListener("input",e=>{P[k]=+e.target.value;later()});
+$("draw").onclick=()=>{seed++;run()};
+document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{[P.a,P.b,P.p]=b.dataset.s.split(",").map(Number);run()});
+const envRun=()=>{drawEnv();envText();draw4()};
+$("e0").onclick=()=>{envMode=0;envRun()};$("e1").onclick=()=>{envMode=1;envRun()};$("enew").onclick=()=>{envSeed++;envRun()};
+const info={
+  c1:k=>[["Year",k],["Mean",big(Math.pow(D.T.Em,k))],["Typical size",k*D.T.El>2.3?big(Math.exp(k*D.T.El)):f3(Math.exp(k*D.T.El))],["Alive, of 300",D.pops.filter(z=>z[k]>0).length]],
+  c2:k=>[["Year",k],["Formula",f3(D.ex[k])],["Simulated",D.al[k]?f3(D.al[k]):"0"],["Bound γⁿ",f3(Math.pow(D.T.ga,k))]],
+  c4:k=>[["Year",k+(k?D.env.e[k-1]===P.a?", good":", bad":"")],["Mean exp(Sₙ)",Math.exp(D.env.S[k])>=10?big(Math.exp(D.env.S[k])):f3(Math.exp(D.env.S[k]))],["Alive, of 60",D.env.pops.filter(z=>z[k]>0).length]],
+  c3:t=>[["β",t.toFixed(2)],["E[m^β]",D.T.f(t).toFixed(4)]]};
+const paintOne={c1:draw1,c2:draw2,c3:draw3,c4:draw4},at={};
+function show(id,u){
+  const q=Q[id],tip=$(id).nextElementSibling;let v=q.x0+u*(q.x1-q.x0);v=id==="c3"?Math.round(v*100)/100:Math.round(v);v=Math.min(q.x1,Math.max(q.x0,v));at[id]=v;
+  paintOne[id]();const r=Q[id],x=r.X(v),g=r.g;g.strokeStyle=css("--ink2");g.lineWidth=1;g.beginPath();g.moveTo(x,r.T);g.lineTo(x,r.T+r.h);g.stroke();
+  tip.textContent="";for(const[l,s]of info[id](v)){const d=document.createElement("div"),b=document.createElement("b");b.textContent=s;d.append(b," "+l);tip.append(d)}
+  tip.style.display="block";const c=$(id);const left=c.offsetLeft+x+12,flip=x>r.L+r.w*.6;tip.style.left=(flip?left-24-tip.offsetWidth:left)+"px";tip.style.top=(c.offsetTop+14)+"px";
+}
+for(const id in info){const c=$(id),hide=()=>{c.nextElementSibling.style.display="none";delete at[id];paintOne[id]()};
+  c.addEventListener("pointermove",e=>{const r=c.getBoundingClientRect(),q=Q[id];show(id,(e.clientX-r.left-q.L)/q.w)});
+  c.addEventListener("pointerleave",hide);c.addEventListener("blur",hide);
+  c.addEventListener("keydown",e=>{if(e.key!=="ArrowRight"&&e.key!=="ArrowLeft")return;e.preventDefault();const q=Q[id],s=(e.key==="ArrowRight"?1:-1)*(id==="c3"?.05:1);const v=(at[id]===undefined?q.x0-(s>0?s:0):at[id])+s;show(id,(v-q.x0)/(q.x1-q.x0))});}
+let rz;addEventListener("resize",()=>{clearTimeout(rz);rz=setTimeout(paint,80)});
+matchMedia("(prefers-color-scheme:dark)").addEventListener("change",paint);
+run();
+</script>
+</body>
+</html>
