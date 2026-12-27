@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Extinction: the staircase, the tree and the walk</title>
+<!--
+  Experiment 3.1 of the notes "Branching Processes: Extinction, Survival and Growth" (Chapter 3).
+  Self-contained: no library, no network. Open the file in any recent browser.
+  Three offspring laws of mean m: Poisson; geometric on {0,1,...}; two children with probability m/2, or none.
+  Part 1. One population, shown generation after generation in three ways: the staircase g_n(0), the tree, and
+  the walk 1+S_k that explores the tree in the order of the births.
+  Part 2. A thousand populations, followed during N generations at most. A population so large that its probability
+  of extinction q^z is below 1e-9 is counted as surviving.
+-->
+<style>
+:root{
+  --surface:#fff; --page:#F7F8FA; --ink:#18202E; --ink2:#5B6576; --rule:#D5DAE2; --grid:#E9ECF1;
+  --blue:#2C5BA8; --red:#C8432B; --green:#1F917A; --bad:#5B6576; --wash:#EEF3F8;
+}
+@media (prefers-color-scheme:dark){:root{
+  --surface:#161B24; --page:#0F131A; --ink:#E8ECF2; --ink2:#A3ADBD; --rule:#343D4C; --grid:#252C38;
+  --blue:#5E8FDB; --red:#D9654A; --green:#2FA88C; --bad:#7C8798; --wash:#1D2532;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:17px/1.5 Palatino,"Palatino Linotype","Book Antiqua",Georgia,serif}
+main{max-width:1160px;margin:0 auto;padding:28px 20px 60px}
+h1{font-size:29px;line-height:1.2;margin:0 0 8px;text-wrap:balance}
+h2{font:600 15px/1.35 system-ui,sans-serif;margin:0 0 2px}
+p{margin:0 0 12px;max-width:72ch}
+.sub{font:13px/1.45 system-ui,sans-serif;color:var(--ink2);margin:0 0 8px;max-width:none}
+.controls{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:14px 16px;margin:18px 0 14px;font:14px/1.4 system-ui,sans-serif}
+.row{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:end}
+.row label{display:block;flex:1 1 170px;min-width:150px}
+.row label b{font-weight:600;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--blue);margin:6px 0 0;height:22px}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center;color:var(--ink2)}
+button{font:14px system-ui,sans-serif;color:var(--ink);background:var(--surface);border:1px solid var(--rule);border-radius:5px;padding:7px 12px;cursor:pointer;min-height:36px}
+button:hover{background:var(--wash)}
+button[aria-pressed=true]{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+button:focus-visible,input:focus-visible,summary:focus-visible,canvas:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+button.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px;margin:0 0 14px}
+.stat{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:11px 14px;font:13px/1.4 system-ui,sans-serif;color:var(--ink2)}
+.stat strong{display:block;font-size:22px;line-height:1.3;color:var(--ink);font-weight:600}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:14px 16px 12px;min-width:0;position:relative}
+canvas{display:block;width:100%;height:300px;touch-action:pan-y}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font:13px system-ui,sans-serif;color:var(--ink2);margin:0 0 6px;min-height:20px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend em{font-style:normal}
+.legend i{width:20px;height:0;border-top:2px solid;display:inline-block}
+.legend i.box{width:10px;height:10px;border:0}
+.seg{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}
+.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--rule);border-radius:5px;padding:7px 10px;font:12.5px/1.5 system-ui,sans-serif;color:var(--ink2);box-shadow:0 2px 8px rgba(0,0,0,.12);display:none;white-space:nowrap;z-index:2}
+.tip b{color:var(--ink);font-variant-numeric:tabular-nums}
+.ask{margin-top:26px}
+.ask h2{font-size:18px;margin-bottom:8px}
+details{border-top:1px solid var(--rule);padding:10px 0}
+summary{cursor:pointer}
+details p{margin:8px 0 0}
+table{border-collapse:collapse;font:13px system-ui,sans-serif;font-variant-numeric:tabular-nums;margin-top:8px}
+th,td{padding:4px 14px 4px 0;text-align:right;border-bottom:1px solid var(--grid)}
+th{color:var(--ink2);font-weight:600;vertical-align:bottom}
+.tw{overflow-x:auto}
+.foot{font:13px/1.5 system-ui,sans-serif;color:var(--ink2);margin-top:22px}
+sup{line-height:0}
+.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+@media(max-width:960px){.three{grid-template-columns:1fr}}
+.three canvas{height:330px}
+.two canvas{height:340px}
+.part{margin:34px 0 4px;font:600 18px/1.3 system-ui,sans-serif}
+.lead{margin-bottom:12px}
+.fam{display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--ink2);margin-bottom:12px}
+.say{font:15px/1.45 system-ui,sans-serif;margin:0 0 12px;max-width:none;min-height:44px}
+</style>
+</head>
+<body>
+<main>
+<h1>Where does <i>q</i> leave the value 1?</h1>
+<p>A population starts from one individual. It dies out with probability <i>q</i>, which depends on the mean number of children <i>m</i>. For small <i>m</i>, <i>q</i> = 1. For large <i>m</i> it is less than 1. A question before you begin: at which value of <i>m</i> does <i>q</i> leave the value 1, and does it leave it gently or with a corner?</p>
+
+<div class="controls">
+  <div class="fam" role="group" aria-label="Offspring law"><span>Families:</span>
+    <button data-f="poisson">Poisson</button><button data-f="geometric">geometric</button><button data-f="two">two children or none</button></div>
+  <div class="row">
+    <label for="m">Mean number of children, <i>m</i> = <b id="vm"></b><input id="m" type="range" min="0.5" max="2" step="0.01"></label>
+  </div>
+  <div class="presets"><span>Try:</span>
+    <button data-m="0.7">0.7</button><button data-m="1">1</button><button data-m="1.1">1.1</button><button data-m="1.5">1.5</button></div>
+</div>
+
+<h2 class="part">1. One population, seen in three ways</h2>
+<p class="lead">Go forward one generation at a time. The staircase climbs one step, the tree has one more generation, and the walk visits all the members of the previous one.</p>
+<div class="seg"><button class="primary" id="next">Next generation</button><button id="play" aria-pressed="false">Play</button><button id="fresh">New population</button></div>
+<p class="say" id="say" aria-live="polite"></p>
+<div class="three">
+  <section class="card">
+    <h2>The staircase</h2>
+    <p class="sub">The graph of <i>g</i> and the diagonal. The height of the <i>n</i>-th step is the probability of being extinct at generation <i>n</i>.</p>
+    <canvas id="s1" role="img" aria-label="The generating function, the diagonal and the staircase"></canvas><div class="tip"></div>
+  </section>
+  <section class="card">
+    <h2>The tree</h2>
+    <p class="sub">In blue, the present generation, whose members have not been visited yet. In grey, those who have.</p>
+    <canvas id="t1" role="img" aria-label="The tree of the population"></canvas><div class="tip"></div>
+  </section>
+  <section class="card">
+    <h2>The walk</h2>
+    <p class="sub">Names on the list after each visit. The red dots mark the ends of the generations: read on them <i>Z</i><sub>0</sub>, <i>Z</i><sub>1</sub>, <i>Z</i><sub>2</sub>…</p>
+    <canvas id="w1" role="img" aria-label="The number of names on the list as a function of the number of visits"></canvas><div class="tip"></div>
+  </section>
+</div>
+
+<h2 class="part">2. A thousand populations</h2>
+<p class="lead">Launch a thousand populations with the families and the mean chosen above, and follow them for <i>N</i> generations. The proportion that has died out becomes a point of the first panel. Change <i>m</i>, launch again, and find the place where the points leave the value 1.</p>
+<div class="controls">
+  <div class="row">
+    <label for="N">Patience, <i>N</i> = <b id="vN"></b> generations<input id="N" type="range" min="0" max="6" step="1"></label>
+  </div>
+  <div class="presets"><button class="primary" id="launch">Launch a thousand</button><button id="sweep">Launch for many values of m</button><button id="clear">Erase the points</button>
+    <button id="showN" aria-pressed="false">Show the exact value after N generations</button><button id="showq" aria-pressed="false">Show q</button></div>
+</div>
+<div class="stats" aria-live="polite">
+  <div class="stat">Died out within <span id="sN"></span> generations<strong id="sP"></strong><span id="sP2"></span></div>
+  <div class="stat">Longest life among those that died<strong id="sL"></strong><span id="sL2"></span></div>
+  <div class="stat">Largest of those that died<strong id="sM"></strong><span id="sM2"></span></div>
+</div>
+<div class="grid two">
+  <section class="card">
+    <h2>Proportion of the populations that died out</h2>
+    <div class="legend" id="leg"></div>
+    <canvas id="c1" role="img" aria-label="Proportion of extinct populations as a function of the mean"></canvas><div class="tip"></div>
+  </section>
+  <section class="card">
+    <h2>Proportion still alive, for the last thousand</h2>
+    <div class="legend"><span><i class="box" style="background:var(--blue);border-radius:50%"></i><em>simulated</em></span><span><i style="border-color:var(--red);border-top-style:dashed"></i><em>exact</em></span></div>
+    <canvas id="c2" role="img" aria-label="Proportion of the populations still alive as a function of the generation, on logarithmic scales"></canvas><div class="tip"></div>
+  </section>
+</div>
+
+<section class="ask">
+  <h2>Four things to try</h2>
+  <details><summary>Take m = 1.5 and play twenty populations. How large do those that die out become?</summary>
+  <p>They remain very small. A population of <i>k</i> individuals dies out with probability <i>q</i><sup><i>k</i></sup>, and among the Poisson populations that die out, fewer than four in ten thousand ever reach ten individuals. This is why a point obtained with little patience is already good when <i>m</i> is well above 1: those that are going to die do so at once.</p></details>
+  <details><summary>Take m = 1 and launch with N = 10, 100 and 1000. Where is the corner of q?</summary>
+  <p>After ten generations about one Poisson population in six is still alive, after a hundred about one in fifty, and after a thousand about two in a thousand. The proportion that has died out after <i>N</i> generations is <i>g<sub>N</sub></i>(0), which is a smooth function of <i>m</i> for every <i>N</i>, however large. The corner exists only in the limit. Show the exact values for several <i>N</i> and watch it being formed.</p></details>
+  <details><summary>At the end of a generation the walk gives the size of the next one. Why?</summary>
+  <p>The individuals are visited in the order of their birth. When all the members of the generations 0, 1, …, <i>n</i> − 1 have been visited, their names have been crossed out and those of all their children have been added. The list then contains generation <i>n</i>, and nothing else. When a generation is empty the list is empty, and the number of visits is the total progeny.</p></details>
+  <details><summary>Launch for many values of m with each of the three laws. Do the points leave the value 1 at the same place, and with the same slope?</summary>
+  <p>At the same place, <i>m</i> = 1, whatever the law. The slopes are −2/<i>σ</i>², where <i>σ</i>² is the variance at <i>m</i> = 1: −2 for the Poisson law and for “two children or none”, whose variances are both 1, and −1 for the geometric law, whose variance is 2. When the families are more unequal, survival is less likely.</p></details>
+  <details><summary>The numbers behind the first panel</summary><div class="tw"><table id="tab"></table></div></details>
+</section>
+
+<p class="foot">In the first part a population is followed for twelve generations at most, or until a generation has more than sixty members and no longer fits in the frame. The population shown when the page opens was chosen because there is something to see in it. The following ones are not sorted. Error bars: two standard errors. Experiment 3.1 of the lecture notes <i>Branching Processes: Extinction, Survival and Growth</i>, by Jean-René Chazottes.</p>
+</main>
+
+<script>
+"use strict";
+// ------------------------------------------------------------------ random numbers
+let seed=1847;
+function rng(s){return function(){s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+let U=rng(seed);
+function normal(){let u;do{u=U()}while(u===0);return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*U())}
+function gamma(k){ // Marsaglia--Tsang, shape k>=1, scale 1
+  const d=k-1/3,c=1/Math.sqrt(9*d);
+  for(;;){let x,v;do{x=normal();v=1+c*x}while(v<=0);v=v*v*v;const u=U();
+    if(u>0&&Math.log(u)<0.5*x*x+d-d*v+d*Math.log(v))return d*v}
+}
+function poisson(l){
+  if(l<=0)return 0;
+  if(l<60){const L=Math.exp(-l);let k=0,q=U();while(q>L){k++;q*=U()}return k}
+  return Math.max(0,Math.round(l+Math.sqrt(l)*normal()));
+}
+function geometric(m){const u=1-U();return Math.floor(Math.log(u)/Math.log(m/(1+m)))}
+// Laws of mean m: generating function g, its value 1-g(1-x) computed without cancellation, one family, and the sum of z families.
+const F={
+  poisson:{name:"Poisson",col:"--blue",g:(s,m)=>Math.exp(m*(s-1)),h:(x,m)=>-Math.expm1(-m*x),one:m=>poisson(m),sum:(z,m)=>poisson(m*z)},
+  geometric:{name:"geometric",col:"--green",g:(s,m)=>1/(1+m*(1-s)),h:(x,m)=>m*x/(1+m*x),one:m=>geometric(m),sum:(z,m)=>{if(z<=4){let s=0;for(let i=0;i<z;i++)s+=geometric(m);return s}return poisson(m*gamma(z))}},
+  two:{name:"two children or none",col:"--red",g:(s,m)=>1-m/2+m/2*s*s,h:(x,m)=>m*x-m/2*x*x,one:m=>U()<m/2?2:0,sum:(z,m)=>2*binomial(z,m/2)}
+};
+function binomial(n,p){if(n<=200){let k=0;for(let i=0;i<n;i++)if(U()<p)k++;return k}return Math.min(n,Math.max(0,Math.round(n*p+Math.sqrt(n*p*(1-p))*normal())))}
+const P={f:"poisson",m:1.5,N:2},NS=[5,10,30,100,300,1000,3000];
+// 1-q: the positive solution of x = 1-g(1-x), by bisection on x -> h(x)/x, which decreases.
+function surv(f,m){if(m<=1)return 0;let a=0,b=1;for(let i=0;i<60;i++){const x=(a+b)/2;if(F[f].h(x,m)>x)a=x;else b=x}return(a+b)/2}
+function alive(f,m,N){const o=[1];for(let n=1;n<=N;n++)o.push(F[f].h(o[n-1],m));return o}   // o[n] = 1-g_n(0)
+const $=id=>document.getElementById(id);
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const pc=x=>{const y=100*x;return(y>0&&y<.1?"less than 0.1":y>99.9&&y<100?"more than 99.9":y.toFixed(1))+"%"};
+function canvas(id){const c=$(id),r=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1;c.width=Math.round(r.width*dpr);c.height=Math.round(r.height*dpr);const g=c.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);return{g,W:r.width,H:r.height}}
+
+// ------------------------------------------------------------------ part 1: one population
+const GMAX=12,CAP=60;let R={},n=0,timer=0;
+function population(){
+  const gens=[[{par:null,c:[]}]];
+  while(gens.length<=GMAX){const L=gens[gens.length-1];if(!L.length||L.length>CAP)break;const K=[];for(const v of L){const k=F[P.f].one(P.m);for(let i=0;i<k;i++){const w={par:v,c:[]};v.c.push(w);K.push(w)}}gens.push(K)}
+  let x=0;(function lay(v){if(!v.c.length){v.x=x++;return}v.c.forEach(lay);v.x=(v.c[0].x+v.c[v.c.length-1].x)/2})(gens[0][0]);
+  const walk=[1],t=[0];for(let g=0;g<gens.length-1;g++){for(const v of gens[g])walk.push(walk[walk.length-1]+v.c.length-1);t.push(walk.length-1)}
+  R={gens,leaves:x,walk,t,end:gens.length-1};n=0;
+}
+function drawStairs(){
+  const{g,W,H}=canvas("s1"),S=Math.min(W-52,H-46),x0=40+(W-52-S)/2,y1=12,X=s=>x0+s*S,Y=s=>y1+(1-s)*S,f=F[P.f],m=P.m;
+  g.font="12px system-ui,sans-serif";g.lineWidth=1;g.strokeStyle=css("--rule");g.strokeRect(Math.round(X(0))+.5,Math.round(Y(1))+.5,Math.round(S),Math.round(S));
+  g.fillStyle=css("--ink2");g.textAlign="center";g.textBaseline="top";g.fillText("0",X(0),Y(0)+5);g.fillText("1",X(1),Y(0)+5);g.textAlign="right";g.textBaseline="middle";g.fillText("1",X(0)-6,Y(1)+2);
+  g.strokeStyle=css("--ink2");g.beginPath();g.moveTo(X(0),Y(0));g.lineTo(X(1),Y(1));g.stroke();
+  g.strokeStyle=css("--blue");g.lineWidth=2;g.beginPath();for(let k=0;k<=100;k++){const s=k/100,y=f.g(s,m);k?g.lineTo(X(s),Y(y)):g.moveTo(X(s),Y(y))}g.stroke();
+  const q=1-surv(P.f,m);
+  g.strokeStyle=css("--ink2");g.setLineDash([3,4]);g.lineWidth=1;g.beginPath();g.moveTo(X(q),Y(q));g.lineTo(X(q),Y(0));g.stroke();g.setLineDash([]);
+  if(q<.95){g.textAlign="center";g.textBaseline="top";g.fillStyle=css("--ink");g.fillText("q = "+q.toFixed(3),X(q),Y(0)+5)}
+  g.strokeStyle=css("--red");g.lineWidth=2;g.beginPath();let s=0;g.moveTo(X(0),Y(0));for(let k=1;k<=n;k++){const y=f.g(s,m);g.lineTo(X(s),Y(y));g.lineTo(X(y),Y(y));s=y}g.stroke();
+  if(n){g.strokeStyle=css("--red");g.lineWidth=1;g.setLineDash([2,3]);g.beginPath();g.moveTo(X(0),Y(s));g.lineTo(X(s),Y(s));g.stroke();g.setLineDash([]);g.fillStyle=css("--ink");g.textAlign="right";g.textBaseline="middle";if(s<.96)g.fillText(s.toFixed(2),X(0)-6,Y(s))}
+  g.beginPath();g.arc(X(s),Y(s),4.5,0,7);g.fillStyle=css("--red");g.fill();
+}
+function drawTree(){
+  const{g,W,H}=canvas("t1"),h=Math.max(5,n),x0=30,x1=W-14,y0=16,dy=(H-34)/h,step=Math.min(38,(x1-x0)/Math.max(1,R.leaves-1)),off=(x0+x1)/2-step*(R.leaves-1)/2,X=v=>off+v.x*step,Y=k=>y0+k*dy;
+  g.font="12px system-ui,sans-serif";g.textAlign="left";g.textBaseline="middle";
+  for(let k=0;k<=h;k++){g.fillStyle=css("--ink2");g.fillText(k,2,Y(k));g.strokeStyle=css("--grid");g.lineWidth=1;g.beginPath();g.moveTo(20,Math.round(Y(k))+.5);g.lineTo(W-2,Math.round(Y(k))+.5);g.stroke()}
+  g.strokeStyle=css("--ink2");g.globalAlpha=.7;g.lineWidth=1.2;for(let k=1;k<=n;k++)for(const v of R.gens[k]){g.beginPath();g.moveTo(X(v.par),Y(k-1));g.lineTo(X(v),Y(k));g.stroke()}
+  g.globalAlpha=1;const r=Math.min(5,Math.max(1.6,step*.36)),e=step>9?1.4:.3;
+  for(let k=0;k<=n;k++)for(const v of R.gens[k]){g.beginPath();g.arc(X(v),Y(k),r+e,0,7);g.fillStyle=css("--surface");g.fill();g.beginPath();g.arc(X(v),Y(k),r,0,7);g.fillStyle=css(k===n?"--blue":"--bad");g.fill()}
+}
+function nice(mx,k){for(let p=1;;p*=10)for(const u of[1,2,5])if(mx/(u*p)<=k)return u*p}
+function frame(id,x0,x1,y0,y1,o){
+  const{g,W,H}=canvas(id),L=o.L||46,T=o.yl?24:12,w=W-L-12,h=H-T-36,lx=o.log?Math.log:x=>x,ly=o.log?Math.log:y=>y;
+  const X=x=>L+(lx(x)-lx(x0))/(lx(x1)-lx(x0))*w,Y=y=>T+(ly(y1)-ly(y))/(ly(y1)-ly(y0))*h;
+  g.font="12px system-ui,sans-serif";g.lineWidth=1;g.textAlign="right";g.textBaseline="middle";
+  for(const[t,s]of o.yt){g.strokeStyle=css("--grid");g.beginPath();g.moveTo(L,Math.round(Y(t))+.5);g.lineTo(L+w,Math.round(Y(t))+.5);g.stroke();g.fillStyle=css("--ink2");g.fillText(s,L-7,Y(t))}
+  g.textAlign="center";g.textBaseline="top";for(const[t,s]of o.xt)g.fillText(s,X(t),T+h+5);g.textAlign="right";g.fillText(o.xl,L+w,T+h+20);
+  g.strokeStyle=css("--rule");g.beginPath();g.moveTo(L,T+h+.5);g.lineTo(L+w,T+h+.5);g.stroke();
+  return{g,X,Y,L,T,w,h,x0,x1};
+}
+const Q={};
+function drawWalk(){
+  const xm=Math.max(8,R.t[n]),ym=Math.max(4,...R.walk.slice(0,R.t[n]+1)),sx=nice(xm,6),sy=nice(ym,5),xt=[],yt=[];for(let t=0;t<=xm;t+=sx)xt.push([t,t]);for(let t=0;t<=ym;t+=sy)yt.push([t,t]);
+  const q=Q.w1=frame("w1",0,xm*1.03,0,ym*1.06,{xt,yt,xl:"number of visits",L:32}),g=q.g,e=R.t[n];
+  g.strokeStyle=css("--ink2");g.lineWidth=1.4;g.lineJoin="round";g.beginPath();for(let k=0;k<=e;k++)k?g.lineTo(q.X(k),q.Y(R.walk[k])):g.moveTo(q.X(0),q.Y(R.walk[0]));g.stroke();
+  for(let k=0;k<=n;k++){const x=q.X(R.t[k]),y=q.Y(R.walk[R.t[k]]),r=k===n?5.5:4;g.beginPath();g.arc(x,y,r+1.4,0,7);g.fillStyle=css("--surface");g.fill();g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=css("--red");g.fill()}
+}
+function say(){
+  const z=R.gens[n].length,v=R.t[n],q=1-surv(P.f,P.m),gn=1-alive(P.f,P.m,n)[n],done=n===R.end;let s;
+  if(z===0)s="Extinct at generation "+n+". The walk has reached 0 after "+v+(v===1?" visit":" visits")+": this is the total progeny.";
+  else{s="Generation "+n+": Z = "+z+". ";s+=q===1?"The forecast of extinction is 100%.":"The forecast of extinction is q"+(z===1?"":" to the power "+z)+", that is, "+pc(Math.pow(q,z))+".";
+    if(done)s+=z>CAP?" The population no longer fits in the frame.":" We stop here, and it is still alive."}
+  if(n)s+=" Among all populations, "+pc(gn)+" are extinct by now.";
+  $("say").textContent=s;$("next").disabled=done;$("play").disabled=done;if(done)stop();
+}
+function paint1(){drawStairs();drawTree();drawWalk();say()}
+function stop(){if(timer)clearInterval(timer);timer=0;$("play").setAttribute("aria-pressed","false");$("play").textContent="Play"}
+function forward(){if(n<R.end){n++;paint1()}else stop()}
+$("next").onclick=()=>{stop();forward()};
+$("play").onclick=()=>{if(timer){stop();return}$("play").setAttribute("aria-pressed","true");$("play").textContent="Pause";timer=setInterval(forward,750);forward()};
+$("fresh").onclick=()=>{stop();U=rng(++seed);population();paint1()};
+
+// ------------------------------------------------------------------ part 2: a thousand populations
+const RUN=1000;let pts=[],last=null,showq=false,showN=false;
+function launch(f,m,N){
+  const cap=m>1?Math.min(1e7,Math.log(1e-9)/Math.log(1-surv(f,m))):1e9,S=F[f].sum,al=new Float64Array(N+1);let dead=0,life=0,big=0;
+  for(let i=0;i<RUN;i++){let z=1,k=0,mx=1;while(k<N&&z>0&&z<cap){al[k]++;z=S(z,m);k++;if(z>mx)mx=z}
+    if(z===0){dead++;if(k>life)life=k;if(mx>big)big=mx}else for(let j=k;j<=N;j++)al[j]++}
+  for(let j=0;j<=N;j++)al[j]/=RUN;
+  return{f,m,N,p:dead/RUN,life,big,al,ex:alive(f,m,N)};
+}
+function marker(g,f,x,y,r){g.beginPath();if(f==="poisson")g.arc(x,y,r,0,7);else if(f==="geometric")g.rect(x-r*.9,y-r*.9,r*1.8,r*1.8);else{g.moveTo(x,y-r*1.2);g.lineTo(x+r*1.15,y+r*.85);g.lineTo(x-r*1.15,y+r*.85);g.closePath()}}
+function draw1(){
+  const q=Q.c1=frame("c1",.5,2,0,1,{xt:[[.5,"0.5"],[1,"1"],[1.5,"1.5"],[2,"2"]],yt:[[0,"0"],[.25,"0.25"],[.5,"0.5"],[.75,"0.75"],[1,"1"]],xl:"mean number of children m"}),g=q.g,N=NS[P.N],c=css(F[P.f].col);
+  const curve=(h,d,w)=>{g.strokeStyle=c;g.lineWidth=w;g.setLineDash(d);g.beginPath();for(let k=0;k<=150;k++){const m=.5+k/100,y=h(m);k?g.lineTo(q.X(m),q.Y(y)):g.moveTo(q.X(m),q.Y(y))}g.stroke();g.setLineDash([])};
+  if(showN)curve(m=>{let x=1;for(let i=0;i<N;i++)x=F[P.f].h(x,m);return 1-x},[6,5],1.8);
+  if(showq)curve(m=>1-surv(P.f,m),[],2);
+  g.strokeStyle=css("--ink2");g.lineWidth=1;g.setLineDash([2,4]);g.beginPath();g.moveTo(q.X(P.m),q.T);g.lineTo(q.X(P.m),q.T+q.h);g.stroke();g.setLineDash([]);
+  for(const d of pts){const x=q.X(d.m),e=2*Math.sqrt(d.p*(1-d.p)/RUN);g.strokeStyle=css(F[d.f].col);g.lineWidth=1.5;g.beginPath();g.moveTo(x,q.Y(Math.min(1,d.p+e)));g.lineTo(x,q.Y(Math.max(0,d.p-e)));g.stroke();
+    marker(g,d.f,x,q.Y(d.p),5.6);g.fillStyle=css("--surface");g.fill();marker(g,d.f,x,q.Y(d.p),4.2);g.fillStyle=css(F[d.f].col);g.fill()}
+  if(!pts.length){g.fillStyle=css("--ink2");g.textAlign="center";g.textBaseline="middle";g.fillText("Launch a thousand populations to place a point.",q.L+q.w/2,q.T+q.h/2)}
+}
+function draw2(){
+  const N=last?last.N:NS[P.N],xt=[],yt=[[.001,"0.001"],[.01,"0.01"],[.1,"0.1"],[1,"1"]];for(let t=1;t<=N;t*=10)xt.push([t,t.toLocaleString("en-GB")]);
+  const q=Q.c2=frame("c2",1,N,.0007,1,{xt,yt,xl:"generation n",log:true,L:50}),g=q.g;if(!last)return;
+  g.save();g.beginPath();g.rect(q.L-6,q.T-6,q.w+12,q.h+6);g.clip();
+  g.fillStyle=css("--blue");let px=-9;for(let k=1;k<=N;k++){const y=last.al[k],x=q.X(k);if(y<=0||x-px<7)continue;px=x;g.beginPath();g.arc(x,q.Y(y),3.6,0,7);g.fill()}
+  g.strokeStyle=css("--red");g.lineWidth=2;g.setLineDash([7,5]);g.beginPath();for(let k=1;k<=N;k++){const y=Math.max(1e-6,last.ex[k]);k>1?g.lineTo(q.X(k),q.Y(y)):g.moveTo(q.X(1),q.Y(y))}g.stroke();g.setLineDash([]);g.restore();
+}
+function text(){
+  $("m").value=P.m;$("vm").textContent=P.m.toFixed(2);$("N").value=P.N;$("vN").textContent=NS[P.N].toLocaleString("en-GB");
+  document.querySelectorAll("[data-f]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.f===P.f));
+  $("showq").setAttribute("aria-pressed",showq);$("showN").setAttribute("aria-pressed",showN);
+  const L=$("leg");L.textContent="";for(const f of Object.keys(F)){if(f!==P.f&&!pts.some(d=>d.f===f))continue;const s=document.createElement("span"),i=document.createElement("i"),e=document.createElement("em");i.className="box";i.style.background="var("+F[f].col+")";if(f==="poisson")i.style.borderRadius="50%";if(f==="two")i.style.clipPath="polygon(50% 0,100% 100%,0 100%)";e.textContent=F[f].name;s.append(i,e);L.append(s)}
+  if(showN){const s=document.createElement("span");s.innerHTML='<i style="border-top-style:dashed;border-color:var('+F[P.f].col+')"></i>';s.append("exact, "+NS[P.N].toLocaleString("en-GB")+" generations");L.append(s)}
+  if(showq){const s=document.createElement("span");s.innerHTML='<i style="border-color:var('+F[P.f].col+')"></i>';s.append("q");L.append(s)}
+  const d=last;$("sN").textContent=(d?d.N:NS[P.N]).toLocaleString("en-GB");
+  $("sP").textContent=d?(100*d.p).toFixed(1)+"%":"–";$("sP2").textContent=d?"m = "+d.m.toFixed(2)+", "+F[d.f].name+". Exact: "+(100*(1-d.ex[d.N])).toFixed(1)+"%, and in the limit q = "+(100*(1-surv(d.f,d.m))).toFixed(1)+"%":"nothing launched yet";
+  $("sL").textContent=d&&d.p?d.life.toLocaleString("en-GB")+(d.life===1?" generation":" generations"):"–";if(d&&d.p)$("sL2").textContent=d.m===1?"at m = 1 the mean life is infinite":"among "+Math.round(d.p*RUN)+" populations";else $("sL2").textContent="";
+  $("sM").textContent=d&&d.p?d.big.toLocaleString("en-GB")+(d.big===1?" individual":" individuals"):"–";$("sM2").textContent=d&&d.p?"in one generation":"";
+  const rows=[["Families","m","N","Died out","± 2 s.e.","Exact","q"]];for(const x of[...pts].sort((a,b)=>a.f<b.f?-1:a.f>b.f?1:a.m-b.m||a.N-b.N))rows.push([F[x.f].name,x.m.toFixed(2),x.N,x.p.toFixed(3),(2*Math.sqrt(x.p*(1-x.p)/RUN)).toFixed(3),(1-x.ex[x.N]).toFixed(4),(1-surv(x.f,x.m)).toFixed(4)]);
+  const t=$("tab");t.textContent="";rows.forEach((r,i)=>{const tr=t.insertRow();r.forEach(c=>{const e=document.createElement(i?"td":"th");e.textContent=c;tr.appendChild(e)})});
+}
+function paint2(){text();draw1();draw2()}
+function add(d){pts=pts.filter(x=>!(x.f===d.f&&x.m===d.m&&x.N===d.N));pts.push(d);last=d}
+$("launch").onclick=()=>{U=rng(++seed);add(launch(P.f,P.m,NS[P.N]));paint2()};
+$("sweep").onclick=()=>{const keep=P.m;U=rng(++seed);let mine=null;for(let k=0;k<=15;k++){const m=Math.round(100*(.5+k/10))/100;const d=launch(P.f,m,NS[P.N]);add(d);if(m===keep)mine=d}if(!mine)add(launch(P.f,keep,NS[P.N]));else last=mine;paint2()};
+$("clear").onclick=()=>{pts=[];last=null;paint2()};
+$("showq").onclick=()=>{showq=!showq;paint2()};$("showN").onclick=()=>{showN=!showN;paint2()};
+$("N").addEventListener("input",e=>{P.N=+e.target.value;paint2()});
+function changed(){stop();U=rng(++seed);population();text();paint1();draw1()}
+$("m").addEventListener("input",e=>{P.m=+e.target.value;changed()});
+document.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{P.m=+b.dataset.m;changed()});
+document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{P.f=b.dataset.f;changed()});
+// tooltips
+function tipAt(c,x,rows){const t=c.nextElementSibling;t.textContent="";for(const[l,s]of rows){const d=document.createElement("div"),b=document.createElement("b");b.textContent=s;d.append(b," "+l);t.append(d)}t.style.display="block";
+  const fl=x>c.clientWidth*.6;t.style.left=(c.offsetLeft+x+(fl?-14-t.offsetWidth:14))+"px";t.style.top=(c.offsetTop+16)+"px"}
+const hide=c=>{c.nextElementSibling.style.display="none"};
+$("c1").addEventListener("pointermove",e=>{const c=$("c1"),r=c.getBoundingClientRect(),q=Q.c1,x=e.clientX-r.left,y=e.clientY-r.top;let b=null,d=500;for(const p of pts){const u=(q.X(p.m)-x)**2+(q.Y(p.p)-y)**2;if(u<d){d=u;b=p}}
+  if(b)tipAt(c,q.X(b.m),[[F[b.f].name+", m = "+b.m.toFixed(2),""],["of 1000 died out within "+b.N+" generations",Math.round(b.p*RUN)],["expected",(RUN*(1-b.ex[b.N])).toFixed(1)]]);else hide(c)});
+$("c2").addEventListener("pointermove",e=>{const c=$("c2"),r=c.getBoundingClientRect(),q=Q.c2;if(!last)return;const k=Math.max(1,Math.min(last.N,Math.round(Math.exp((e.clientX-r.left-q.L)/q.w*Math.log(last.N)))));tipAt(c,q.X(k),[["generation",k],["of 1000 still alive",Math.round(last.al[k]*RUN)],["expected",(RUN*last.ex[k]).toFixed(1)]])});
+$("w1").addEventListener("pointermove",e=>{const c=$("w1"),r=c.getBoundingClientRect(),q=Q.w1,k=Math.max(0,Math.min(R.t[n],Math.round((e.clientX-r.left-q.L)/q.w*q.x1))),j=R.t.indexOf(k);tipAt(c,q.X(k),[["visits",k],["names on the list",R.walk[k]],...(j>=0&&j<=n?[["= size of generation "+j,"Z"]]:[])])});
+for(const id of["c1","c2","w1"])$(id).addEventListener("pointerleave",()=>hide($(id)));
+const all=()=>{paint1();paint2()};let rz;addEventListener("resize",()=>{clearTimeout(rz);rz=setTimeout(all,80)});
+matchMedia("(prefers-color-scheme:dark)").addEventListener("change",all);
+U=rng(167);population();n=Math.min(3,R.end);all();
+</script>
+</body>
+</html>
