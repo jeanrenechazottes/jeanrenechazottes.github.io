@@ -164,7 +164,7 @@ const $=id=>document.getElementById(id);
 const P={r:2.3,k:1.7,z:1};let N=50,mode=0,D={};
 const scale=()=>{const k=Math.pow(10,P.k);return k<100?Math.round(k):Number(k.toPrecision(2))};
 const f=(x,r)=>x*Math.exp(r-x);
-const VS=[0.0100,0.0395,0.0883,0.1556,0.2408,0.3431,0.4611,0.5933,0.7368,0.8820,0.9942,1.0650,1.1070,1.1263,1.1257,1.1061,1.0677,1.0102,0.9330,0.8361,0.7330,0.6384,0.5505,0.4644,0.3812,0.3029,0.2316,0.1691,0.1168,0.0755,0.0451,0.0245];
+const VS=[0.0100,0.0395,0.0883,0.1556,0.2408,0.3431,0.4611,0.5933,0.7368,0.8820,0.9942,1.0650,1.1070,1.1263,1.1257,1.1061,1.0677,1.0102,0.9330,0.8361,0.7329,0.6384,0.5510,0.4677,0.3838,0.3028,0.2316,0.1690,0.1168,0.0755,0.0450,0.0245];
 function vstar(r){const t=r*10-1;if(t<0)return r*r;const i=Math.min(VS.length-2,Math.floor(t)),w=t-i;return VS[i]*(1-w)+VS[i+1]*w}
 
 function attractor(r){ // period (0 if none is found up to 64) and Lyapunov exponent
