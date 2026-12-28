@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The scale and the vigour: a population that limits itself</title>
+<!--
+  Experiment 8.1 of the notes "Branching Processes: Extinction, Survival and Growth" (Chapter 8).
+  Self-contained: no library, no network. Open the file in any recent browser.
+  Model (Ricker, with Poisson families): given Z_n = z, Z_{n+1} is a Poisson variable of mean K f(z/K), f(x) = x exp(r-x).
+  Mean lifetime: when the matrix is small enough, the quasi-stationary law nu is computed by iteration of nu -> nu Q / |nu Q|, and the mean
+  lifetime is 1 / sum nu(z) P(z,0), a sum of positive terms. Otherwise the order of magnitude exp(K V*) is displayed, where V*(r) was
+  computed by dynamic programming (table VS below, for r = 0.1, 0.2, ..., 3.2) from the cost I(u,y) = y log(y/u) - y + u.
+-->
+<style>
+:root{
+  --surface:#fff; --page:#F7F8FA; --ink:#18202E; --ink2:#5B6576; --rule:#D5DAE2; --grid:#E9ECF1;
+  --blue:#2C5BA8; --red:#C8432B; --teal:#2A9D8F; --deep:24,60,120; --wash:#EEF3F8;
+}
+@media (prefers-color-scheme:dark){:root{
+  --surface:#161B24; --page:#0F131A; --ink:#E8ECF2; --ink2:#A3ADBD; --rule:#343D4C; --grid:#252C38;
+  --blue:#5E8FDB; --red:#D9654A; --teal:#2FA77F; --deep:140,180,240; --wash:#1D2532;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:17px/1.5 Palatino,"Palatino Linotype","Book Antiqua",Georgia,serif}
+main{max-width:1160px;margin:0 auto;padding:28px 20px 60px}
+h1{font-size:29px;line-height:1.2;margin:0 0 8px;text-wrap:balance}
+h2{font:600 15px/1.35 system-ui,sans-serif;margin:0 0 2px}
+p{margin:0 0 12px;max-width:72ch}
+.sub{font:13px/1.45 system-ui,sans-serif;color:var(--ink2);margin:0 0 8px;max-width:none}
+.controls{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:14px 16px;margin:18px 0 14px;font:14px/1.4 system-ui,sans-serif}
+.row{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:end}
+.row label{display:block;flex:1 1 170px;min-width:150px}
+.row label b{font-weight:600;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--blue);margin:6px 0 0;height:22px}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center;color:var(--ink2)}
+button{font:14px system-ui,sans-serif;color:var(--ink);background:var(--surface);border:1px solid var(--rule);border-radius:5px;padding:7px 12px;cursor:pointer;min-height:36px}
+button:hover{background:var(--wash)}
+button[aria-pressed=true]{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+button:focus-visible,input:focus-visible,summary:focus-visible,canvas:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+button.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px;margin:0 0 14px}
+.stat{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:11px 14px;font:13px/1.4 system-ui,sans-serif;color:var(--ink2)}
+.stat strong{display:block;font-size:22px;line-height:1.3;color:var(--ink);font-weight:600}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:14px 16px 12px;min-width:0;position:relative}
+canvas{display:block;width:100%;height:300px;touch-action:pan-y}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font:13px system-ui,sans-serif;color:var(--ink2);margin:0 0 6px;min-height:20px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend em{font-style:normal}
+.legend i{width:20px;height:0;border-top:2px solid;display:inline-block}
+.legend i.box{width:10px;height:10px;border:0}
+.seg{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}
+.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--rule);border-radius:5px;padding:7px 10px;font:12.5px/1.5 system-ui,sans-serif;color:var(--ink2);box-shadow:0 2px 8px rgba(0,0,0,.12);display:none;white-space:nowrap;z-index:2}
+.tip b{color:var(--ink);font-variant-numeric:tabular-nums}
+.ask{margin-top:26px}
+.ask h2{font-size:18px;margin-bottom:8px}
+details{border-top:1px solid var(--rule);padding:10px 0}
+summary{cursor:pointer}
+details p{margin:8px 0 0}
+table{border-collapse:collapse;font:13px system-ui,sans-serif;font-variant-numeric:tabular-nums;margin-top:8px}
+th,td{padding:4px 14px 4px 0;text-align:right;border-bottom:1px solid var(--grid)}
+th{color:var(--ink2);font-weight:600;vertical-align:bottom}
+.tw{overflow-x:auto}
+.foot{font:13px/1.5 system-ui,sans-serif;color:var(--ink2);margin-top:22px}
+sup{line-height:0}
+</style>
+</head>
+<body>
+<main>
+<h1>The scale and the vigour</h1>
+<p>In a pond, a fish alone would have e<sup>r</sup> offspring on average. In a crowd of <i>z</i> fish it has only e<sup>r−z/K</sup>, because the adults eat the eggs. The number <i>r</i> is the vigour of the population and <i>K</i> is the scale of the pond. Before you move anything, look at the blue population below and guess: is its irregularity in the rule, or in the chance of the births?</p>
+
+<div class="controls">
+  <div class="row">
+    <label for="r">Vigour, <i>r</i> = <b id="vr"></b><input id="r" type="range" min="0" max="3.2" step="0.01"></label>
+    <label for="K">Scale of the pond, <i>K</i> = <b id="vK"></b><input id="K" type="range" min="1" max="6" step="0.05"></label>
+    <div style="flex:1 1 260px"><span id="lz">Initial size</span><div class="seg" role="group" aria-labelledby="lz" style="margin:6px 0 0"><button data-z="0">one fish</button><button data-z="1">0.2 K</button><button data-z="2">r K</button></div></div>
+  </div>
+  <div class="presets"><button class="primary" id="draw">Draw again</button><span>Try:</span>
+    <button data-s="1.5,1.3,1">a steady population</button>
+    <button data-s="2.1,1.3,1">a cycle that hides</button>
+    <button data-s="2.8,4,1">chaos in a large pond</button>
+    <button data-s="0.7,5,0">one founder</button>
+    <button data-s="0.2,1.7,2">a weak population</button>
+  </div>
+</div>
+
+<div class="stats" aria-live="polite">
+  <div class="stat">What the map does<strong id="sMap"></strong><span id="sMap2"></span></div>
+  <div class="stat">Mean lifetime of the population<strong id="sLife"></strong><span id="sLife2"></span></div>
+  <div class="stat">Size after a long time<strong id="sSize"></strong><span id="sSize2"></span></div>
+  <div class="stat">The two populations separate<strong id="sSep"></strong><span id="sSep2"></span></div>
+</div>
+
+<div class="grid">
+  <section class="card">
+    <h2>Two populations that start from the same size</h2>
+    <p class="sub">Density Z<sub>n</sub>/K, generation after generation</p>
+    <div class="legend"><span><i style="border-color:var(--blue)"></i><em>first population</em></span><span><i style="border-color:var(--teal)"></i><em>second population</em></span><span><i style="border-color:var(--red);border-top-style:dashed"></i><em>orbit of the map</em></span></div>
+    <canvas id="c1" tabindex="0" role="img" aria-label="Densities of two populations generation after generation, with the orbit of the map"></canvas><div class="tip"></div>
+  </section>
+  <section class="card">
+    <h2>From one generation to the next</h2>
+    <p class="sub">Each point is a pair (Z<sub>n</sub>/K, Z<sub>n+1</sub>/K) of a long history</p>
+    <div class="legend"><span><i class="box" style="background:var(--blue);border-radius:50%"></i><em>population</em></span><span><i style="border-color:var(--red)"></i><em>f(x) = x e<sup>r−x</sup></em></span><span><i style="border-color:var(--ink2);border-top-style:dashed"></i><em>diagonal</em></span></div>
+    <canvas id="c2" tabindex="0" role="img" aria-label="Return map: density of a generation against that of the previous one"></canvas><div class="tip"></div>
+  </section>
+  <section class="card">
+    <h2>Where the density goes, for every vigour</h2>
+    <p class="sub" id="biftext"></p>
+    <div class="seg"><button id="m0" aria-pressed="true">Populations of scale K</button><button id="m1" aria-pressed="false">The map alone</button></div>
+    <canvas id="c3" tabindex="0" role="img" aria-label="Bifurcation diagram: densities visited after a long time as a function of the vigour r"></canvas><div class="tip"></div>
+  </section>
+  <section class="card">
+    <h2>The apparent equilibrium</h2>
+    <p class="sub" id="qtext"></p>
+    <div class="legend"><span><i class="box" style="background:var(--blue)"></i><em>law of Z/K, given that the population is alive</em></span><span><i class="box" style="background:var(--red);border-radius:50%"></i><em>equilibrium or cycle of the map</em></span></div>
+    <canvas id="c4" tabindex="0" role="img" aria-label="Quasi-stationary law of the density"></canvas><div class="tip"></div>
+  </section>
+</div>
+
+<section class="ask">
+  <h2>Five things to try</h2>
+  <details><summary>Start from “a cycle that hides” (r = 2.1, K = 20), and increase K slowly. From what value do you see the cycle?</summary>
+  <p>Look at the fourth panel. Its single peak splits when K is about a hundred. The two densities of the cycle are r ± a with a close to √(6(r−2)), here 0.77, and the noise near r = 2 has an amplitude of order K<sup>−1/4</sup>. The cycle appears when K(r−2)² is of order 1. For r = 2.05 you need four times more fish. For r = 2.3, about twenty are enough.</p></details>
+  <details><summary>Take K = 20, and compare the lifetimes for r = 0.5, 1.5, 2.5 and 3. Which population lives longest?</summary>
+  <p>They are 210, 10<sup>10</sup>, 17 000 and 44 generations. A population of low vigour does not recover fast enough from a series of losses. A population of high vigour dies of its own abundance: after a generation that is too numerous there is nearly nobody. The longest life is for r close to 1.45.</p></details>
+  <details><summary>Start from “chaos in a large pond”. How long do the two populations remain together? Multiply K by a hundred, and compare.</summary>
+  <p>Draw several times. The time during which they stay together increases by about ten generations when K is multiplied by a hundred, whatever K. An initial error of order 1/√K is multiplied by about e<sup>0.235</sup> per generation, and the time gained is log(100)/(2 × 0.235). A forecast twice as long requires an enormous population.</p></details>
+  <details><summary>Start from “one founder”, and draw again several times. What changes, and what does not?</summary>
+  <p>Once in five the population dies at once. Otherwise the curve is always the same, but it is shifted by a random delay of a few generations. This delay is decided during the first generations, when the fish are few, and it does not become smaller when K increases.</p></details>
+  <details><summary>For r = 2.8, compare the populations of scale 100, 1000, 10 000 and the map alone in the third panel. What does the noise erase first?</summary>
+  <p>The finest structures: first the narrow white windows, where the map has a cycle of period 5 or 7, then the cycles of period 8 and 4. The main division into two branches survives in a pond of a few dozen fish.</p></details>
+  <details><summary>The numbers behind the first panel</summary><div class="tw"><table id="tab"></table></div></details>
+</section>
+
+<p class="foot">Extinction is certain for every r and every K, and the mean lifetime grows like e<sup>K V*</sup> (Section 8.4 of the notes). The lifetime displayed is exact when the scale is small. Otherwise only its order of magnitude is given. In the second and third panels, a population that dies is replaced by another. Experiment 8.1 of the lecture notes <i>Branching Processes: Extinction, Survival and Growth</i>, by Jean-René Chazottes.</p>
+</main>
+
+<script>
+"use strict";
+// ------------------------------------------------------------------ random numbers
+let seed=20261227;
+function rng(s){return function(){s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+let U=rng(seed);
+function normal(){let u;do{u=U()}while(u===0);return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*U())}
+function gamma(k){ // Marsaglia--Tsang, shape k>=1, scale 1
+  if(k>1e8)return k+Math.sqrt(k)*normal();
+  const d=k-1/3,c=1/Math.sqrt(9*d);
+  for(;;){let x,v;do{x=normal();v=1+c*x}while(v<=0);v=v*v*v;const u=U();
+    if(u>0&&Math.log(u)<0.5*x*x+d-d*v+d*Math.log(v))return d*v}
+}
+function poisson(l){
+  if(l<=0)return 0;
+  if(l<60){const L=Math.exp(-l);let k=0,q=U();while(q>L){k++;q*=U()}return k}
+  if(l>1e15)return l;
+  return Math.max(0,Math.round(l+Math.sqrt(l)*normal()));
+}
+
+// ------------------------------------------------------------------ state
+const $=id=>document.getElementById(id);
+const P={r:2.3,k:1.7,z:1};let N=50,mode=0,D={};
+const scale=()=>{const k=Math.pow(10,P.k);return k<100?Math.round(k):Number(k.toPrecision(2))};
+const f=(x,r)=>x*Math.exp(r-x);
+const VS=[0.0100,0.0395,0.0883,0.1556,0.2408,0.3431,0.4611,0.5933,0.7368,0.8820,0.9942,1.0650,1.1070,1.1263,1.1257,1.1061,1.0677,1.0102,0.9330,0.8361,0.7330,0.6384,0.5505,0.4644,0.3812,0.3029,0.2316,0.1691,0.1168,0.0755,0.0451,0.0245];
+function vstar(r){const t=r*10-1;if(t<0)return r*r;const i=Math.min(VS.length-2,Math.floor(t)),w=t-i;return VS[i]*(1-w)+VS[i+1]*w}
+
+function attractor(r){ // period (0 if none is found up to 64) and Lyapunov exponent
+  let x=.7;for(let i=0;i<20000;i++)x=f(x,r);
+  let s=0;const y=x;let p=0,u=x;for(let i=1;i<=64;i++){u=f(u,r);if(Math.abs(u-y)<1e-5){p=i;break}}
+  u=x;for(let i=0;i<20000;i++){s+=Math.log(Math.abs(1-u)+1e-300)+r-u;u=f(u,r)}
+  if(Math.abs(r-2)<1e-9){p=1;u=2;return{p,chi:0,pts:[2]}}
+  const pts=[];if(p){u=x;for(let i=0;i<p;i++){pts.push(u);u=f(u,r)}}
+  return{p,chi:s/20000,pts};
+}
+function quasi(r,K){ // exact quasi-stationary law on 1..S, or null if the matrix is too large
+  const M=K*Math.exp(r-1),S=Math.ceil(Math.max(M+9*Math.sqrt(M)+20,1.3*r*K+9*Math.sqrt(r*K)+20));if(S>460||r<=0)return null;
+  const R=[],p0=new Float64Array(S),lf=new Float64Array(S+1);for(let i=2;i<=S;i++)lf[i]=lf[i-1]+Math.log(i);
+  for(let z=1;z<=S;z++){const l=K*f(z/K,r),L=Math.log(l),a=new Float64Array(S);for(let y=1;y<=S;y++)a[y-1]=Math.exp(y*L-l-lf[y]);R.push(a);p0[z-1]=Math.exp(-l)}
+  let v=new Float64Array(S).map((_,i)=>Math.exp(-.5*(i+1-r*K)**2/K)+1e-30),rate=0,old=-1;const lazy=r>1.5?.5:0;
+  for(let k=0;k<4000;k++){
+    const w=new Float64Array(S);for(let z=0;z<S;z++){const c=v[z];if(c>0){const a=R[z];for(let y=0;y<S;y++)w[y]+=c*a[y]}}
+    let s=0;for(const x of w)s+=x;let t=0;for(let y=0;y<S;y++){v[y]=(1-lazy)*w[y]/s+lazy*v[y];t+=v[y]}
+    rate=0;for(let y=0;y<S;y++){v[y]/=t;rate+=v[y]*p0[y]}
+    if(k>150&&k%25===0){if(Math.abs(rate/old-1)<1e-7)break;old=rate}
+  }
+  return{v,life:1/rate,S};
+}
+function life(r,K,q){ // text and base-ten logarithm of the mean lifetime
+  if(q)return{l:Math.log10(q.life),exact:true};
+  return{l:K*vstar(r)/Math.LN10,exact:false};
+}
+function first(){const K=D.K;return P.z===0?1:Math.max(1,Math.round(P.z===1?.2*K:Math.max(P.r,.05)*K))}
+
+function simulate(){
+  const K=D.K=scale(),r=P.r;U=rng(seed);const z0=first();
+  N=P.z===0&&r>0?Math.min(200,Math.max(50,10*Math.ceil(.16*Math.log(K)/r))):50; // one fish needs about log(K)/r generations
+  const pop=()=>{const z=[z0];for(let i=0;i<N;i++)z.push(poisson(K*f(z[i]/K,r)));return z};
+  D.z0=z0;D.A=pop();D.B=pop();D.o=[z0/K];for(let i=0;i<N;i++)D.o.push(f(D.o[i],r));
+  D.att=attractor(r);D.q=quasi(r,K);D.life=life(r,K,D.q);
+  const far=Math.max(.5*r,.1);D.sep=-1;for(let i=1;i<=N;i++)if(Math.abs(D.A[i]-D.B[i])/K>far){D.sep=i;break}D.far=far;
+  // a long history, for the cloud and, when the exact law is not available, for the histogram
+  const n=D.q?3000:60000,h=[];let z=Math.max(1,Math.round(r*K)),dead=0;for(let i=0;i<300;i++){z=poisson(K*f(z/K,r));if(!z){z=Math.max(1,Math.round(r*K))}}
+  for(let i=0;i<n;i++){h.push(z);z=poisson(K*f(z/K,r));if(!z){dead++;h.push(0);z=Math.max(1,Math.round(r*K))}}
+  D.h=h;D.dead=dead;
+  let m=0,s=0;if(D.q){D.q.v.forEach((p,i)=>{m+=p*(i+1)});D.q.v.forEach((p,i)=>{s+=p*(i+1-m)**2})}
+  else{let c=0;for(const x of h)if(x){m+=x;c++}m/=c;for(const x of h)if(x)s+=(x-m)**2;s/=c}
+  D.m=m;D.sd=Math.sqrt(s);
+}
+let BIF=null;
+function bifurcation(){ // densities of visit for every r, as an image
+  const W=340,H=260,top=10,C=new Float32Array(W*H),K=D.K,key=mode?"map":"K"+K+"/"+seed;if(BIF&&BIF.key===key)return;
+  const save=U;U=rng(seed+99);const T=mode?900:420;
+  for(let i=0;i<W;i++){const r=(i+.5)/W*3.2;let x=Math.max(.3,r)*.9,skip=0;
+    for(let k=0;k<T+300;k++){x=f(x,r);if(!mode){x=poisson(K*x)/K;if(x===0){x=Math.max(1/K,r);skip=4}else if(skip)skip--}
+      if(k>=300&&!skip){const j=Math.floor(x/top*H),e=mode?1:Math.max(1,Math.round((x+1/K)/top*H)-j);for(let u=j;u<Math.min(H,j+e);u++)C[(H-1-u)*W+i]+=1/e}}}
+  U=save;BIF={key,W,H,C,T,top};
+}
+// ------------------------------------------------------------------ plotting
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function plot(id,x0,x1,y0,y1,opt){
+  const c=$(id),r=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1;
+  c.width=Math.round(r.width*dpr);c.height=Math.round(r.height*dpr);
+  const g=c.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);
+  const L=46,R=12,T=8,B=34+(opt.strip||0),w=r.width-L-R,h=r.height-T-B;
+  const X=x=>L+(x-x0)/(x1-x0)*w,Y=y=>T+(y1-y)/(y1-y0)*h;
+  g.font="12px system-ui,sans-serif";g.lineWidth=1;
+  g.textAlign="right";g.textBaseline="middle";
+  for(const[t,s]of opt.yt){g.strokeStyle=css("--grid");g.beginPath();g.moveTo(L,Math.round(Y(t))+.5);g.lineTo(L+w,Math.round(Y(t))+.5);g.stroke();g.fillStyle=css("--ink2");sup(g,s,L-7,Y(t))}
+  g.textAlign="center";g.textBaseline="top";g.fillStyle=css("--ink2");
+  for(const[t,s]of opt.xt)g.fillText(s,X(t),T+h+(opt.strip||0)+5);
+  g.textAlign="right";g.fillText(opt.xl,L+w,T+h+(opt.strip||0)+19);
+  g.strokeStyle=css("--rule");g.beginPath();g.moveTo(L,T+h+.5);g.lineTo(L+w,T+h+.5);g.stroke();
+  return{g,X,Y,L,T,w,h,x0,x1,y0,y1,c};
+}
+function sup(g,s,x,y){ // "10^3" with a true superscript
+  const i=s.indexOf("^");if(i<0){g.fillText(s,x,y);return}
+  const u=s.slice(i+1);g.save();g.font="9.5px system-ui,sans-serif";const wu=g.measureText(u).width;g.fillText(u,x,y-4);g.restore();g.fillText(s.slice(0,i),x-wu,y+1);
+}
+function clipLine(q,pts,color,width,dash,alpha){
+  const g=q.g;g.save();g.beginPath();g.rect(q.L,q.T,q.w,q.h+1);g.clip();
+  g.globalAlpha=alpha||1;g.strokeStyle=color;g.lineWidth=width;g.setLineDash(dash||[]);g.lineJoin="round";g.beginPath();
+  pts.forEach((p,i)=>i?g.lineTo(q.X(p[0]),q.Y(p[1])):g.moveTo(q.X(p[0]),q.Y(p[1])));g.stroke();g.restore();
+}
+
+const dot=(q,x,y,c,R)=>{const g=q.g;g.beginPath();g.arc(q.X(x),q.Y(y),R+2,0,7);g.fillStyle=css("--surface");g.fill();g.beginPath();g.arc(q.X(x),q.Y(y),R,0,7);g.fillStyle=css(c);g.fill()};
+function nice(hi,n){const p=Math.pow(10,Math.floor(Math.log10(hi/n)));for(const s of[1,2,5,10])if(hi/(s*p)<=n)return s*p;return 10*p}
+function tk(hi,n){const s=nice(hi,n),o=[],d=Math.max(0,-Math.floor(Math.log10(s)+1e-9));for(let t=0;t<=hi*1.0001;t+=s)o.push([t,t.toFixed(d)]);return o}
+const Q={};
+function draw1(){
+  const K=D.K,top=1.06*Math.max(.02,...D.A.map(z=>z/K),...D.B.map(z=>z/K),...D.o);
+  const q=Q.c1=plot("c1",0,N,-.03*top,top,{yt:tk(top,5),xt:tk(N,6),xl:"generation n"});
+  const line=(z,c)=>{const e=z.indexOf(0),k=e<0?z.length:e+1;clipLine(q,z.slice(0,k).map((v,i)=>[i,v/K]),css(c),1.5);z.slice(0,N<=60?k:0).forEach((v,i)=>{const g=q.g;g.beginPath();g.arc(q.X(i),q.Y(v/K),2,0,7);g.fillStyle=css(c);g.fill()});if(e>=0)dot(q,e,0,c,3.5)};
+  line(D.B,"--teal");line(D.A,"--blue");clipLine(q,D.o.map((v,i)=>[i,v]),css("--red"),1.4,[5,4]);
+}
+function draw2(){
+  const K=D.K,top=1.08*Math.max(Math.exp(P.r-1),P.r,...D.h.slice(0,3000).map(z=>z/K));
+  const q=Q.c2=plot("c2",0,top,-.03*top,top,{yt:tk(top,5),xt:tk(top,6),xl:"density of a generation"}),g=q.g;
+  g.save();g.globalAlpha=.28;g.fillStyle=css("--blue");for(let i=0;i+1<Math.min(3000,D.h.length);i++)if(D.h[i]){g.beginPath();g.arc(q.X(D.h[i]/K),q.Y(D.h[i+1]/K),1.9,0,7);g.fill()}g.restore();
+  clipLine(q,[[0,0],[top,top]],css("--ink2"),1.2,[4,4]);const o=[];for(let i=0;i<=200;i++)o.push([top*i/200,f(top*i/200,P.r)]);clipLine(q,o,css("--red"),2);
+}
+function draw3(){
+  bifurcation();const{W,H,C,T,top}=BIF;
+  const q=Q.c3=plot("c3",0,3.2,0,top,{yt:[0,2,4,6,8,10].map(t=>[t,String(t)]),xt:[0,.5,1,1.5,2,2.5,3].map(t=>[t,String(t)]),xl:"vigour r"}),g=q.g;
+  const im=document.createElement("canvas");im.width=W;im.height=H;const c=im.getContext("2d"),d=c.createImageData(W,H),k=css("--deep").split(",").map(Number);
+  for(let i=0;i<W*H;i++){const a=1-Math.exp(-.55*C[i]/T*H);d.data[4*i]=k[0];d.data[4*i+1]=k[1];d.data[4*i+2]=k[2];d.data[4*i+3]=255*a}
+  c.putImageData(d,0,0);g.imageSmoothingEnabled=true;g.drawImage(im,q.L,q.T,q.w,q.h);
+  const x=q.X(P.r);g.strokeStyle=css("--red");g.lineWidth=1.5;g.setLineDash([5,4]);g.beginPath();g.moveTo(x,q.T);g.lineTo(x,q.T+q.h);g.stroke();g.setLineDash([]);
+}
+function hist(){ // bins of the density; the window is narrowed when the law is concentrated
+  const K=D.K;let a,b;
+  if(D.q){let s=0,i=D.q.S;while(i>1&&s<2e-4)s+=D.q.v[--i];b=(i+2)/K;s=0;i=0;while(i<D.q.S&&s<2e-4)s+=D.q.v[i++];a=i/K}
+  else{const h=D.h.filter(z=>z).sort((x,y)=>x-y);a=h[Math.floor(h.length*2e-4)]/K;b=(h[Math.ceil(h.length*(1-2e-4))-1]+1)/K}
+  if(b-a>.4*b)a=0;else{const e=.6*(b-a);a=Math.max(0,a-e);b+=e;a=Math.floor(a*K)/K}
+  const w=Math.max(1/K,Math.ceil((b-a)/70*K)/K),n=Math.ceil((b-a)/w)+1,c=new Float64Array(n);let t=0;const put=(z,p)=>{const j=Math.floor((z/K-a)/w+1e-9);if(j>=0&&j<n)c[j]+=p;t+=p};
+  if(D.q)D.q.v.forEach((p,i)=>put(i+1,p));else for(const z of D.h)if(z)put(z,1);
+  return{a,w,c:c.map(v=>v/t),top:a+n*w};
+}
+function draw4(){
+  const h=D.hist=hist(),mx=Math.max(...h.c)*1.1,s=nice(h.top-h.a,6),d=Math.max(0,-Math.floor(Math.log10(s)+1e-9)),xs=[];for(let t=Math.ceil(h.a/s-1e-9)*s;t<=h.top;t+=s)xs.push([t,t.toFixed(d)]);
+  const q=Q.c4=plot("c4",h.a,h.top,0,mx,{yt:tk(mx,4),xt:xs,xl:"density x"}),g=q.g;g.fillStyle=css("--blue");
+  h.c.forEach((v,j)=>{const a=q.X(h.a+j*h.w),b=q.X(h.a+(j+1)*h.w),y=q.Y(v);g.fillRect(a+.5,y,Math.max(1,b-a-1),q.T+q.h-y)});
+  if(D.att.p&&D.att.p<=16&&P.r>0)for(const x of D.att.pts)if(x<h.top&&x>=h.a)dot(q,x,0,"--red",4.5);
+}
+const sups=s=>[...String(s)].map(c=>"⁰¹²³⁴⁵⁶⁷⁸⁹"[c]).join("");
+const int=x=>Math.round(x).toLocaleString("en-GB").replace(/,/g," ");
+function pow(l,ex){if(l<4)return ex?(l<1?Math.pow(10,l).toFixed(1):int(Math.pow(10,l))):int(Math.pow(10,l));const e=Math.floor(l);return ex?(Math.pow(10,l-e)).toFixed(1)+" · 10"+sups(e):"10"+sups(Math.round(l))}
+function text(){
+  const{K,att,q,A,B}=D,r=P.r;$("vr").textContent=r.toFixed(2);$("vK").textContent=int(K);$("r").value=r;$("K").value=P.k;
+  document.querySelectorAll("[data-z]").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.z===P.z));
+  const per=att.p;$("sMap").textContent=r<=0?"It goes to 0":att.chi>1e-3&&!per?"Chaos":per===1?"An equilibrium":per?"A cycle of period "+per:"A slow approach";
+  $("sMap2").textContent=r<=0?"no vigour, no equilibrium":per===1?"at the density "+r.toFixed(2)+(r===2?", approached very slowly":r>1?", reached with oscillations":""):per&&per<=4?"densities "+att.pts.map(x=>x.toFixed(2)).join(", "):att.chi>1e-3?"small errors grow like e to the power "+att.chi.toFixed(2)+" n":"";
+  const L=D.life;$("sLife").textContent=r<=0?"short":(L.exact?"":"about ")+pow(L.l,L.exact);$("sLife2").textContent=r<=0?"it decreases from the start":L.exact?"generations, computed exactly":"generations (order of magnitude)";
+  $("sSize").textContent=r<=0?"0":int(D.m)+" ± "+int(D.sd);$("sSize2").textContent=r<=0?"":"mean and standard deviation, while it lives";
+  $("sSep").textContent=D.sep<0?"not in "+N+" generations":"at generation "+D.sep;$("sSep2").textContent="when their densities differ by more than "+D.far.toFixed(2);
+  $("biftext").textContent=mode?"Densities visited by the orbits of the map. The dashed line is your vigour":"Densities visited by populations of scale "+int(K)+". The dashed line is your vigour";
+  $("qtext").textContent=q?"Exact quasi-stationary law, for K = "+int(K):"Sizes of 60 000 generations, for K = "+int(K);
+  $("m0").setAttribute("aria-pressed",mode===0);$("m1").setAttribute("aria-pressed",mode===1);
+  const rows=[["Generation","First population","Second population","K times the orbit"]];for(let i=0;i<=20;i++)rows.push([i,int(A[i]),int(B[i]),int(K*D.o[i])]);
+  const t=$("tab");t.textContent="";rows.forEach((w,i)=>{const tr=t.insertRow();w.forEach(c=>{const d=document.createElement(i?"td":"th");d.textContent=c;tr.appendChild(d)})});
+}
+function paint(){draw1();draw2();draw3();draw4()}
+function run(){simulate();text();paint()}
+let pend=0;function later(){if(!pend)pend=requestAnimationFrame(()=>{pend=0;run()})}
+
+// ------------------------------------------------------------------ controls and tooltips
+$("r").addEventListener("input",e=>{P.r=+e.target.value;later()});$("K").addEventListener("input",e=>{P.k=+e.target.value;later()});
+$("draw").onclick=()=>{seed++;run()};
+document.querySelectorAll("[data-z]").forEach(b=>b.onclick=()=>{P.z=+b.dataset.z;run()});
+document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{[P.r,P.k,P.z]=b.dataset.s.split(",").map(Number);run()});
+$("m0").onclick=()=>{mode=0;text();draw3()};$("m1").onclick=()=>{mode=1;text();draw3()};
+const info={
+  c1:n=>[["Generation",n],["First",int(D.A[n])],["Second",int(D.B[n])],["K times the orbit",int(D.K*D.o[n])]],
+  c2:x=>[["Density",x.toFixed(2)],["f(x)",f(x,P.r).toFixed(2)],["Children per fish",Math.exp(P.r-x).toFixed(2)]],
+  c3:r=>{const a=attractor(r);return[["Vigour r",r.toFixed(2)],["The map",a.p===1?"equilibrium":a.p?"period "+a.p:a.chi>1e-3?"chaos":"slow"],["Exponent V*",vstar(r).toFixed(2)]]},
+  c4:x=>{const h=D.hist,j=Math.min(h.c.length-1,Math.max(0,Math.floor((x-h.a)/h.w))),d=h.w<.01?4:2;return[["Density from",(h.a+j*h.w).toFixed(d)],["to",(h.a+(j+1)*h.w).toFixed(d)],["Probability",h.c[j]>=1e-4||h.c[j]===0?h.c[j].toFixed(4):h.c[j].toExponential(1)]]}};
+const paintOne={c1:draw1,c2:draw2,c3:draw3,c4:draw4},at={};
+function show(id,u){
+  const q=Q[id],tip=$(id).nextElementSibling;let v=q.x0+u*(q.x1-q.x0);if(id==="c1")v=Math.round(v);if(id==="c3")v=Math.round(v*100)/100;v=Math.min(q.x1,Math.max(q.x0,v));at[id]=v;
+  paintOne[id]();const r=Q[id],x=r.X(v),g=r.g;g.strokeStyle=css("--ink2");g.lineWidth=1;g.beginPath();g.moveTo(x,r.T);g.lineTo(x,r.T+r.h);g.stroke();
+  tip.textContent="";for(const[l,s]of info[id](v)){const d=document.createElement("div"),b=document.createElement("b");b.textContent=s;d.append(b," "+l);tip.append(d)}
+  tip.style.display="block";const c=$(id);const left=c.offsetLeft+x+12,flip=x>r.L+r.w*.6;tip.style.left=(flip?left-24-tip.offsetWidth:left)+"px";tip.style.top=(c.offsetTop+14)+"px";
+}
+for(const id in info){const c=$(id),hide=()=>{c.nextElementSibling.style.display="none";delete at[id];paintOne[id]()};
+  c.addEventListener("pointermove",e=>{const r=c.getBoundingClientRect(),q=Q[id];show(id,(e.clientX-r.left-q.L)/q.w)});
+  c.addEventListener("pointerleave",hide);c.addEventListener("blur",hide);
+  c.addEventListener("keydown",e=>{if(e.key!=="ArrowRight"&&e.key!=="ArrowLeft")return;e.preventDefault();const q=Q[id],s=(e.key==="ArrowRight"?1:-1)*(id==="c1"?1:(q.x1-q.x0)/50);const v=(at[id]===undefined?q.x0-(s>0?s:0):at[id])+s;show(id,(v-q.x0)/(q.x1-q.x0))});}
+let rz;addEventListener("resize",()=>{clearTimeout(rz);rz=setTimeout(paint,80)});
+matchMedia("(prefers-color-scheme:dark)").addEventListener("change",paint);
+run();
+</script>
+</body>
+</html>
