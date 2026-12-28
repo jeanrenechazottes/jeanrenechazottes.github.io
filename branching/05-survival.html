@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Survival: what does a population look like when it should have died?</title>
+<!--
+  Experiment 5.1 of the notes "Branching Processes: Extinction, Survival and Growth" (Chapter 5).
+  Self-contained: no library, no network. Open the file in any recent browser.
+  500 populations evolve side by side. With the rule of rebirth, a population that has just died is replaced by a copy
+  of another one, drawn at random among the living. The product of the proportions of the living is an unbiased
+  estimate of h_n = P(Z_n > 0). Exact values: h_n by iteration of the generating function; Yaglom's law, and the law of
+  Z_n given Z_n > 0, by a discrete Fourier transform of the iterates on the unit circle.
+-->
+<style>
+:root{
+  --surface:#fff; --page:#F7F8FA; --ink:#18202E; --ink2:#5B6576; --rule:#D5DAE2; --grid:#E9ECF1;
+  --blue:#2C5BA8; --red:#C8432B; --green:#1F917A; --bad:#5B6576; --wash:#EEF3F8;
+}
+@media (prefers-color-scheme:dark){:root{
+  --surface:#161B24; --page:#0F131A; --ink:#E8ECF2; --ink2:#A3ADBD; --rule:#343D4C; --grid:#252C38;
+  --blue:#5E8FDB; --red:#D9654A; --green:#2FA88C; --bad:#7C8798; --wash:#1D2532;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:17px/1.5 Palatino,"Palatino Linotype","Book Antiqua",Georgia,serif}
+main{max-width:1160px;margin:0 auto;padding:28px 20px 60px}
+h1{font-size:29px;line-height:1.2;margin:0 0 8px;text-wrap:balance}
+h2{font:600 15px/1.35 system-ui,sans-serif;margin:0 0 2px}
+p{margin:0 0 12px;max-width:72ch}
+.sub{font:13px/1.45 system-ui,sans-serif;color:var(--ink2);margin:0 0 8px;max-width:none}
+.controls{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:14px 16px;margin:18px 0 14px;font:14px/1.4 system-ui,sans-serif}
+.row{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:end}
+.row label{display:block;flex:1 1 170px;min-width:150px}
+.row label b{font-weight:600;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--blue);margin:6px 0 0;height:22px}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center;color:var(--ink2)}
+button{font:14px system-ui,sans-serif;color:var(--ink);background:var(--surface);border:1px solid var(--rule);border-radius:5px;padding:7px 12px;cursor:pointer;min-height:36px}
+button:hover{background:var(--wash)}
+button[aria-pressed=true]{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+button:focus-visible,input:focus-visible,summary:focus-visible,canvas:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+button.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px;margin:0 0 14px}
+.stat{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:11px 14px;font:13px/1.4 system-ui,sans-serif;color:var(--ink2)}
+.stat strong{display:block;font-size:22px;line-height:1.3;color:var(--ink);font-weight:600}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:14px 16px 12px;min-width:0;position:relative}
+canvas{display:block;width:100%;height:300px;touch-action:pan-y}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font:13px system-ui,sans-serif;color:var(--ink2);margin:0 0 6px;min-height:20px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend em{font-style:normal}
+.legend i{width:20px;height:0;border-top:2px solid;display:inline-block}
+.legend i.box{width:10px;height:10px;border:0}
+.seg{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}
+.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--rule);border-radius:5px;padding:7px 10px;font:12.5px/1.5 system-ui,sans-serif;color:var(--ink2);box-shadow:0 2px 8px rgba(0,0,0,.12);display:none;white-space:nowrap;z-index:2}
+.tip b{color:var(--ink);font-variant-numeric:tabular-nums}
+.ask{margin-top:26px}
+.ask h2{font-size:18px;margin-bottom:8px}
+details{border-top:1px solid var(--rule);padding:10px 0}
+summary{cursor:pointer}
+details p{margin:8px 0 0}
+table{border-collapse:collapse;font:13px system-ui,sans-serif;font-variant-numeric:tabular-nums;margin-top:8px}
+th,td{padding:4px 14px 4px 0;text-align:right;border-bottom:1px solid var(--grid)}
+th{color:var(--ink2);font-weight:600;vertical-align:bottom}
+.tw{overflow-x:auto}
+.foot{font:13px/1.5 system-ui,sans-serif;color:var(--ink2);margin-top:22px}
+sup{line-height:0}
+.two canvas{height:320px}
+#c1{height:236px}
+.grid.three{grid-template-columns:1fr 1fr 1fr}
+@media(max-width:1000px){.grid.three{grid-template-columns:1fr}}
+@media(max-width:700px){#c1{height:330px}}
+.presets+.presets{margin-top:10px}
+.gap{flex-basis:12px}
+.part{margin:34px 0 4px;font:600 18px/1.3 system-ui,sans-serif}
+.lead{margin-bottom:12px}
+.fam{display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--ink2);margin-bottom:12px}
+.card.wide{margin-bottom:14px}
+</style>
+</head>
+<body>
+<main>
+<h1>What does a population look like when it should have died?</h1>
+<p>Here are five hundred populations, each of them a disc whose area is proportional to its size. The mean number of children is at most one, and they are all doomed. Left to themselves, they soon leave an empty table. With the <i>rule of rebirth</i>, a population that has just died is replaced by a copy of another one, taken at random among the living, and we can go on watching. A question before you begin: will the sizes of the survivors grow, shrink, or settle?</p>
+
+<div class="controls">
+  <div class="fam" role="group" aria-label="Offspring law"><span>Families:</span>
+    <button data-f="poisson">Poisson</button><button data-f="geometric">geometric</button><button data-f="two">two children or none</button></div>
+  <div class="row">
+    <label for="m">Mean number of children, <i>m</i> = <b id="vm"></b><input id="m" type="range" min="0.5" max="1" step="0.02"></label>
+    <div style="flex:1 1 300px" role="group" aria-label="Initial size"><span style="color:var(--ink2)">At the beginning, each population has</span>
+      <div class="seg" style="margin:6px 0 0"><button data-s="one">one member</button><button data-s="hundred">a hundred</button><button data-s="heavy">a very unequal size</button></div></div>
+  </div>
+  <div class="presets"><button class="primary" id="play">Play</button><button id="step">One generation</button><button id="ten">Ten generations</button><button id="again">Start again</button><span class="gap"></span>
+    <button id="reb" aria-pressed="false">Rule of rebirth: off</button></div>
+</div>
+
+<div class="stats" aria-live="polite">
+  <div class="stat">Generation<strong id="sN"></strong><span id="sN2"></span></div>
+  <div class="stat">Mean size of the living<strong id="sM"></strong><span id="sM2"></span></div>
+  <div class="stat">Rate of survival, per generation<strong id="sR"></strong><span id="sR2"></span></div>
+  <div class="stat">Probability of being still alive<strong id="sH"></strong><span id="sH2"></span></div>
+</div>
+
+<section class="card wide">
+  <h2>Five hundred populations</h2>
+  <div class="legend"><span><i class="box" style="background:var(--blue);border-radius:50%"></i><em>alive</em></span><span><i class="box" style="background:var(--red);border-radius:50%"></i><em>reborn in this generation</em></span><span><i class="box" style="border:1px solid var(--rule);border-radius:50%"></i><em>dead</em></span><span id="lsc"></span></div>
+  <canvas id="c1" role="img" aria-label="Five hundred discs, one for each population, of area proportional to its size"></canvas><div class="tip"></div>
+</section>
+<div class="grid three">
+  <section class="card">
+    <h2>The sizes of the living</h2>
+    <div class="seg" role="group" aria-label="Horizontal axis" style="margin:4px 0 4px"><button data-d="0">size</button><button data-d="1">size divided by <i>n</i></button></div>
+    <div class="legend"><span><i class="box" style="background:var(--blue)"></i><em>observed</em></span><span><i style="border-color:var(--red)"></i><em id="lim"></em></span></div>
+    <canvas id="c2" role="img" aria-label="Histogram of the sizes of the populations that are alive, with the limit law"></canvas><div class="tip"></div>
+  </section>
+  <section class="card">
+    <h2>The probability of being alive</h2>
+    <p class="sub">after <i>n</i> generations, logarithmic scale</p>
+    <div class="legend"><span><i class="box" style="background:var(--blue);border-radius:50%"></i><em>estimated</em></span><span><i style="border-color:var(--red)"></i><em>exact</em></span></div>
+    <canvas id="c3" role="img" aria-label="Probability of being alive after n generations, estimated and exact"></canvas><div class="tip"></div>
+  </section>
+  <section class="card">
+    <h2>The mean size of the living</h2>
+    <p class="sub">as a function of the generation</p>
+    <div class="legend"><span><i class="box" style="background:var(--blue);border-radius:50%"></i><em>observed</em></span><span><i style="border-color:var(--red)"></i><em id="lme"></em></span></div>
+    <canvas id="c4" role="img" aria-label="Mean size of the living populations as a function of the generation, observed and exact"></canvas><div class="tip"></div>
+  </section>
+</div>
+
+<section class="ask">
+  <h2>Four things to try</h2>
+  <details><summary>Without rebirth, let the populations go to their end. When does the last one die? Then start again with the rule of rebirth.</summary>
+  <p>For <i>m</i> = 0.9 and Poisson families, the last of the five hundred dies after some forty generations, and the estimate of the probability stops there. With the rule of rebirth it goes on, and follows the exact curve down to one chance in a million and beyond. One multiplies, generation after generation, the proportion of the living. Physicists do the same to compute the probability that a neutron crosses a thick shield.</p></details>
+  <details><summary>With rebirth and <i>m</i> &lt; 1, wait for thirty generations. What has stopped changing?</summary>
+  <p>Each population goes on changing, but the histogram does not. It has reached Yaglom’s law, the quasi-stationary distribution of finite mean. The proportion of the reborn has settled too, near 1 − <i>m</i>. A population of this kind has no age: nothing in its size says how long it has lasted.</p></details>
+  <details><summary>Take <i>m</i> = 1. Do the sizes settle? Divide them by <i>n</i>.</summary>
+  <p>They grow, on average like <i>nσ</i>²/2, and there is no quasi-stationary distribution. Divided by <i>n</i>, they follow an exponential law of mean <i>σ</i>²/2. Change the families: the variance changes the scale, and the shape remains.</p></details>
+  <details><summary>Begin with very unequal sizes, with <i>m</i> = 0.8 and rebirth. How fast do the populations disappear, and for how long?</summary>
+  <p>The initial size exceeds <i>k</i> with probability 1/√(<i>k</i> + 1), and its mean is infinite. The rate of survival is then √<i>m</i> ≈ 0.89 instead of 0.8: those that are alive are those that began with a crowd. With infinitely many populations this would last for ever, and the limit would be another quasi-stationary distribution. With five hundred, the largest is exhausted after some fifty generations, the rate falls to <i>m</i>, and Yaglom’s law comes back.</p></details>
+  <details><summary>The numbers behind the last two panels</summary><div class="tw"><table id="tab"></table></div></details>
+</section>
+
+<p class="foot">Without rebirth, the probability of being alive is estimated by the proportion of the populations that are alive. With rebirth, it is the product of the proportions of the living over all the generations, an estimate without bias. The exact values come from the iterates of the generating function. When the initial sizes are very unequal, the mean size of the living is infinite, and the observed mean has no limit to be compared with. Experiment 5.1 of the lecture notes <i>Branching Processes: Extinction, Survival and Growth</i>, by Jean-René Chazottes.</p>
+</main>
+
+<script>
+"use strict";
+let seed=1947;
+function rng(s){return function(){s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+let U=rng(seed);
+function normal(){let u;do{u=U()}while(u===0);return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*U())}
+function gamma(k){ // Marsaglia--Tsang, shape k>=1, scale 1
+  const d=k-1/3,c=1/Math.sqrt(9*d);
+  for(;;){let x,v;do{x=normal();v=1+c*x}while(v<=0);v=v*v*v;const u=U();
+    if(u>0&&Math.log(u)<0.5*x*x+d-d*v+d*Math.log(v))return d*v}
+}
+function poisson(l){
+  if(l<=0)return 0;
+  if(l<60){const L=Math.exp(-l);let k=0,q=U();while(q>L){k++;q*=U()}return k}
+  return Math.max(0,Math.round(l+Math.sqrt(l)*normal()));
+}
+function geometric(m){const u=1-U();return Math.floor(Math.log(u)/Math.log(m/(1+m)))}
+// Laws of mean m: generating function g, its value 1-g(1-x) computed without cancellation, one family, and the sum of z families.
+const F={
+  poisson:{name:"Poisson",col:"--blue",g:(s,m)=>Math.exp(m*(s-1)),h:(x,m)=>-Math.expm1(-m*x),one:m=>poisson(m),sum:(z,m)=>poisson(m*z)},
+  geometric:{name:"geometric",col:"--green",g:(s,m)=>1/(1+m*(1-s)),h:(x,m)=>m*x/(1+m*x),one:m=>geometric(m),sum:(z,m)=>{if(z<=4){let s=0;for(let i=0;i<z;i++)s+=geometric(m);return s}return poisson(m*gamma(z))}},
+  two:{name:"two children or none",col:"--red",g:(s,m)=>1-m/2+m/2*s*s,h:(x,m)=>m*x-m/2*x*x,one:m=>U()<m/2?2:0,sum:(z,m)=>2*binomial(z,m/2)}
+};
+function binomial(n,p){if(n<=200){let k=0;for(let i=0;i<n;i++)if(U()<p)k++;return k}return Math.min(n,Math.max(0,Math.round(n*p+Math.sqrt(n*p*(1-p))*normal())))}
+const P={f:"poisson",m:.9,s:"one",d:0,reb:false},NP=500;
+const $=id=>document.getElementById(id);
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function canvas(id){const c=$(id),r=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1;c.width=Math.round(r.width*dpr);c.height=Math.round(r.height*dpr);const g=c.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);return{g,W:r.width,H:r.height}}
+
+function nice(mx,k){for(let p=1;;p*=10)for(const u of[1,2,5])if(mx/(u*p)<=k)return u*p}
+function frame(id,x0,x1,y0,y1,o){
+  const{g,W,H}=canvas(id),L=o.L||46,T=o.yl?24:12,w=W-L-12,h=H-T-36,lx=o.log?Math.log:x=>x,ly=o.log?Math.log:y=>y;
+  const X=x=>L+(lx(x)-lx(x0))/(lx(x1)-lx(x0))*w,Y=y=>T+(ly(y1)-ly(y))/(ly(y1)-ly(y0))*h;
+  g.font="12px system-ui,sans-serif";g.lineWidth=1;g.textAlign="right";g.textBaseline="middle";
+  for(const[t,s]of o.yt){g.strokeStyle=css("--grid");g.beginPath();g.moveTo(L,Math.round(Y(t))+.5);g.lineTo(L+w,Math.round(Y(t))+.5);g.stroke();g.fillStyle=css("--ink2");g.fillText(s,L-7,Y(t))}
+  g.textAlign="center";g.textBaseline="top";for(const[t,s]of o.xt)g.fillText(s,X(t),T+h+5);g.textAlign="right";g.fillText(o.xl,L+w,T+h+20);
+  g.strokeStyle=css("--rule");g.beginPath();g.moveTo(L,T+h+.5);g.lineTo(L+w,T+h+.5);g.stroke();
+  return{g,X,Y,L,T,w,h,x0,x1};
+}
+const Q={};
+// ------------------------------------------------------------------ exact values
+const sig2=()=>P.f==="poisson"?P.m:P.f==="geometric"?P.m*(1+P.m):P.m*(2-P.m);
+const lat=()=>P.f==="two"?2:1;                           // sizes are multiples of 2 for "two children or none"
+const MF=2048,CO=Float64Array.from({length:MF},(_,j)=>Math.cos(2*Math.PI*j/MF)),SI=Float64Array.from({length:MF},(_,j)=>Math.sin(2*Math.PI*j/MF));
+function gmap(re,im){const m=P.m;                       // one step of the iteration on the circle, in place
+  for(let j=0;j<=MF/2;j++){const x=re[j],y=im[j];
+    if(P.f==="poisson"){const e=Math.exp(m*(x-1));re[j]=e*Math.cos(m*y);im[j]=e*Math.sin(m*y)}
+    else if(P.f==="geometric"){const a=1+m*(1-x),b=-m*y,d=a*a+b*b;re[j]=a/d;im[j]=-b/d}
+    else{re[j]=1-m/2+m/2*(x*x-y*y);im[j]=m*x*y}}}
+function coef(re,im,K){                                // coefficients 1..K of the function with these values
+  const o=new Float64Array(K+1);for(let k=1;k<=K;k++){let s=re[0]+(k%2?-1:1)*re[MF/2];for(let j=1;j<MF/2;j++){const i=j*k%MF;s+=2*(re[j]*CO[i]+im[j]*SI[i])}o[k]=Math.max(0,s/MF)}return o}
+let NU=null;
+function yaglom(){                                     // Yaglom's law nu, or nu_{1/2} if the initial sizes are very unequal
+  if(P.m===1)return NU=null;
+  const re=CO.slice(),im=SI.slice();let x=1;const n=Math.ceil(Math.log(1e-5)/Math.log(P.m));for(let i=0;i<n;i++){gmap(re,im);x=F[P.f].h(x,P.m)}
+  const K=700,o=coef(re,im,K);let t=0;for(let k=1;k<=K;k++)t+=o[k];for(let k=1;k<=K;k++)o[k]/=t;
+  let mu=0;for(let k=1;k<=K;k++)mu+=k*o[k];
+  if(P.s!=="heavy")return NU={p:o,mu};
+  const B=new Float64Array(K+1),al=.5;B[0]=1;            // coefficients of (1-G)^al, by Miller's recursion
+  for(let n=1;n<=K;n++){let s=0;for(let k=1;k<=n;k++)s-=((al+1)*k-n)*o[k]*B[n-k];B[n]=s/n}
+  const q=new Float64Array(K+1);for(let k=1;k<=K;k++)q[k]=-B[k];NU={p:q,mu:Infinity}}
+function H12(x){                                       // 1-F(1-x) for the initial law P(Z>k)=(k+1)^(-1/2)
+  if(x>=1)return 1;if(x>.3){let s=0,p=1;for(let k=0;k<200;k++){s+=p/Math.sqrt(k+1);p*=1-x}return x*s}
+  const L=Math.log1p(-x);return x/(1-x)*(Math.sqrt(Math.PI)/Math.sqrt(-L)-1.4603545088-.2078862250*L-.0127426009*L*L+.0014194881*L*L*L)}
+const alive=x=>P.s==="one"?x:P.s==="hundred"?(x>=1?1:-Math.expm1(100*Math.log1p(-x))):H12(x);
+const z0=()=>P.s==="one"?1:P.s==="hundred"?100:Infinity;
+let X=[1];                                             // X[n]=1-g_n(0)
+function hx(n){while(X.length<=n)X.push(F[P.f].h(X[X.length-1],P.m));return X[n]}
+const hn=n=>alive(hx(n)),mean=n=>z0()*Math.pow(P.m,n)/hn(n);
+// ------------------------------------------------------------------ the populations
+let n=0,Z=[],born=[],red=[],base=1,est=[1],mu=[1],rate=[1],over=false;
+const init=()=>P.s==="one"?1:P.s==="hundred"?100:Math.min(1e9,Math.ceil(1/Math.pow(1-U(),2)+1e-12)-1||1);
+function restart(){U=rng(++seed);n=0;Z=Array.from({length:NP},init);born=Array(NP).fill(0);red=Array(NP).fill(false);base=1;est=[1];mu=[Z.reduce((a,b)=>a+b,0)/NP];rate=[1];over=false}
+function next(){
+  if(over)return;const before=Z.reduce((a,z)=>a+(z>0),0);
+  Z=Z.map(z=>z>0?F[P.f].sum(z,P.m):0);n++;red=Array(NP).fill(false);
+  const L=[];Z.forEach((z,i)=>{if(z>0)L.push(i)});
+  rate.push(before?L.length/before:0);
+  if(!L.length){over=true;est.push(0);mu.push(NaN);return}
+  est.push(base*L.length/NP);
+  if(P.reb&&L.length<NP){base*=L.length/NP;const old=Z.slice();for(let i=0;i<NP;i++)if(old[i]===0){Z[i]=old[L[Math.floor(U()*L.length)]];born[i]=n;red[i]=true}}
+  let s=0,c=0;for(const z of Z)if(z>0){s+=z;c++}mu.push(s/c)}
+// ------------------------------------------------------------------ drawing
+let GR={};
+function draw1(){
+  const{g,W,H}=canvas("c1"),C=W>700?50:25,R=NP/C,cw=W/C,ch=H/R,r0=Math.min(cw,ch)/2-1.2;GR={C,R,cw,ch};
+  const lim=P.m<1&&NU&&isFinite(NU.mu)?NU.mu:0,cur=isFinite(mu[n])?mu[n]:1,ref=P.s==="one"?Math.max(1.6,lim,P.m===1?cur:0):Math.max(1.6,Math.min(cur,1e9));
+  const big=5*ref;$("lsc").textContent="a disc that fills its place: "+Math.round(big).toLocaleString("en-GB")+" members or more";
+  for(let i=0;i<NP;i++){const x=(i%C+.5)*cw,y=(Math.floor(i/C)+.5)*ch;g.beginPath();
+    if(Z[i]>0){g.arc(x,y,Math.max(1.4,r0*Math.min(1,Math.sqrt(Z[i]/big))),0,7);g.fillStyle=css(red[i]?"--red":"--blue");g.fill()}
+    else{g.arc(x,y,Math.min(3,r0*.5),0,7);g.strokeStyle=css("--rule");g.lineWidth=1;g.stroke()}}
+}
+let HI={};
+function draw2(){
+  const v=Z.filter(z=>z>0),s=lat(),m1=P.m===1,div=P.d&&n>0;let T;
+  if(div)T=n*2.5*sig2();else if(!v.length)T=10;else{const a=[...v].sort((x,y)=>x-y);T=Math.max(a[Math.floor(.985*(a.length-1))],NU&&isFinite(NU.mu)?NU.mu*4:0,8);T=Math.min(T,P.s==="heavy"?60:1e9)}
+  const w=s*Math.max(1,Math.ceil(T/(34*s))),B=Math.max(3,Math.ceil(T/w)),c=Array(B).fill(0),e=Array(B).fill(NaN);     // bin i: sizes i*w+1 .. (i+1)*w
+  for(const z of v){const i=Math.floor((z-1)/w);if(i<B)c[i]+=1/v.length}
+  const q0=2/(sig2()*Math.max(1,n));
+  for(let i=0;i<B;i++){if(!m1&&NU){let t=0;for(let k=i*w+1;k<=(i+1)*w&&k<NU.p.length;k++)t+=NU.p[k];e[i]=(i+1)*w<NU.p.length||isFinite(NU.mu)?t:NaN}
+    else if(m1&&P.s==="one"&&n>=4)e[i]=Math.exp(-i*w*q0)-Math.exp(-(i+1)*w*q0)}
+  const M=Math.max(...c,...e.map(x=>x>0?x:0),.02)*1.1,sy=nice(M*100,5),yt=[],xt=[];for(let t=0;t<=M*100;t+=sy)yt.push([t/100,+t.toFixed(1)+"%"]);
+  const xs=x=>(x-.5)/w;                                   // size x sits at the centre of its bin when w=1
+  if(div){const sx=nice(T/n,5)||1;for(let t=0;t*n<=B*w;t+=sx)xt.push([t*n/w,+t.toFixed(2)])}
+  else if(w===1){const sx=nice(B,8);xt.push([xs(1),1]);for(let t=sx;t<=B;t+=sx)if(t>1)xt.push([xs(t),t])}
+  else{const sx=nice(B*w,6);for(let t=0;t<=B*w;t+=sx)xt.push([t/w,t.toLocaleString("en-GB")])}
+  const q=Q.c2=frame("c2",0,B,0,M,{xt,yt,xl:div?"size divided by n":"size",L:46}),g=q.g,bw=q.w/B;HI={c,e,w,B,div};
+  g.fillStyle=css("--blue");for(let i=0;i<B;i++)if(c[i]>0){const x=q.X(i),y=q.Y(c[i]);g.fillRect(x+Math.min(1,bw*.12),y,Math.max(1,bw-Math.min(2,bw*.24)),q.Y(0)-y)}
+  if(e.some(x=>x>0)){g.strokeStyle=css("--red");g.fillStyle=css("--red");g.lineWidth=2;g.lineJoin="round";
+    if(s===2&&w===2||s===1||w>2){g.beginPath();let on=false;for(let i=0;i<B;i++){if(!(e[i]>=0)){on=false;continue}const x=q.X(i+.5),y=q.Y(e[i]);on?g.lineTo(x,y):g.moveTo(x,y);on=true}g.stroke()}
+    if(bw>9)for(let i=0;i<B;i++)if(e[i]>=0){g.beginPath();g.arc(q.X(i+.5),q.Y(e[i]),3,0,7);g.fill()}}
+  $("lim").textContent=m1?(P.s==="one"?"exponential law, mean nσ²/2":"no limit law without division"):P.s==="heavy"?"limit for infinitely many":"Yaglom’s law";
+}
+function span(){return Math.max(40,Math.ceil(n/20)*20)}
+function dots(q,a,f){const g=q.g;g.fillStyle=css("--blue");const r=span()>120?2.2:3;for(let i=0;i<=n;i++){const y=f(a[i]);if(y===null)continue;g.beginPath();g.arc(q.X(i),y,r,0,7);g.fill()}}
+function draw3(){
+  const T=span(),xt=[],sx=nice(T,5);for(let t=0;t<=T;t+=sx)xt.push([t,t]);
+  let lo=Math.min(hn(T),...est.filter(x=>x>0));let k=Math.max(1,Math.ceil(-Math.log10(lo)-.02));const st=Math.max(1,Math.ceil(k/5)),yt=[];k=Math.ceil(k/st)*st;const sup="⁰¹²³⁴⁵⁶⁷⁸⁹";for(let j=0;j<=k;j+=st)yt.push([Math.pow(10,-j),j?"10⁻"+String(j).split("").map(c=>sup[c]).join(""):"1"]);
+  const g0=canvas("c3"),L0=50,T0=12,w=g0.W-L0-12,h=g0.H-T0-36,g=g0.g,Xx=x=>L0+x/T*w,Yy=y=>T0-Math.log10(y)/k*h,q=Q.c3={g,X:Xx,Y:Yy,L:L0,T:T0,w,h,span:T};
+  g.font="12px system-ui,sans-serif";g.lineWidth=1;g.textAlign="right";g.textBaseline="middle";for(const[t,s]of yt){g.strokeStyle=css("--grid");g.beginPath();g.moveTo(L0,Math.round(Yy(t))+.5);g.lineTo(L0+w,Math.round(Yy(t))+.5);g.stroke();g.fillStyle=css("--ink2");g.fillText(s,L0-7,Yy(t))}
+  g.textAlign="center";g.textBaseline="top";for(const[t,s]of xt)g.fillText(s,Xx(t),T0+h+5);g.textAlign="right";g.fillText("generation n",L0+w,T0+h+20);g.strokeStyle=css("--rule");g.beginPath();g.moveTo(L0,T0+h+.5);g.lineTo(L0+w,T0+h+.5);g.stroke();
+  g.strokeStyle=css("--red");g.lineWidth=2;g.beginPath();for(let i=0;i<=T;i++){const x=Xx(i),y=Yy(hn(i));i?g.lineTo(x,y):g.moveTo(x,y)}g.stroke();
+  dots(q,est,v=>v>0?Yy(v):null);
+}
+function draw4(){
+  const T=span(),xt=[],sx=nice(T,5);for(let t=0;t<=T;t+=sx)xt.push([t,t]);const hv=P.s==="heavy",ex=[];if(!hv)for(let i=0;i<=T;i++)ex.push(mean(i));
+  let M=Math.max(...(hv?[1]:ex),...mu.filter(x=>x>0));if(!hv)M=Math.min(M,3*Math.max(...ex));
+  if(hv){const q0=canvas("c4");}
+  const yt=[],lg=hv;let q;
+  if(!lg){M*=1.08;const sy=nice(M,5);for(let t=0;t<=M;t+=sy)yt.push([t,t.toLocaleString("en-GB")]);q=frame("c4",0,T,0,M,{xt,yt,xl:"generation n",L:46})}
+  else{const k=Math.ceil(Math.log10(Math.max(10,M)));for(let j=0;j<=k;j++)yt.push([Math.pow(10,j),j<4?(10**j).toLocaleString("en-GB"):"10"+String(j).split("").map(c=>"⁰¹²³⁴⁵⁶⁷⁸⁹"[c]).join("")]);
+    const{g,W,H}=canvas("c4"),L=46,T0=12,w=W-L-12,h=H-T0-36,X=x=>L+x/T*w,Y=y=>T0+h-Math.log10(Math.max(1,y))/k*h;g.font="12px system-ui,sans-serif";g.lineWidth=1;g.textAlign="right";g.textBaseline="middle";
+    for(const[t,s]of yt){g.strokeStyle=css("--grid");g.beginPath();g.moveTo(L,Math.round(Y(t))+.5);g.lineTo(L+w,Math.round(Y(t))+.5);g.stroke();g.fillStyle=css("--ink2");g.fillText(s,L-7,Y(t))}
+    g.textAlign="center";g.textBaseline="top";for(const[t,s]of xt)g.fillText(s,X(t),T0+h+5);g.textAlign="right";g.fillText("generation n",L+w,T0+h+20);q={g,X,Y,L,T:T0,w,h}}
+  Q.c4=q;q.span=T;const g=q.g;g.strokeStyle=css("--red");g.lineWidth=2;
+  if(!hv){g.beginPath();ex.forEach((y,i)=>i?g.lineTo(q.X(i),q.Y(y)):g.moveTo(q.X(i),q.Y(y)));g.stroke()}
+  else if(P.m<1){const y=q.Y(yag1);g.setLineDash([6,5]);g.beginPath();g.moveTo(q.L,y);g.lineTo(q.L+q.w,y);g.stroke();g.setLineDash([])}
+  g.save();g.beginPath();g.rect(q.L-4,q.T-6,q.w+8,q.h+10);g.clip();dots(q,mu,v=>v>0?q.Y(v):null);g.restore();
+  $("lme").textContent=hv?(P.m<1?"mean of Yaglom’s law":"none: it is infinite"):"exact";
+}
+let yag1=1;
+const f1=x=>x>=1e4?Math.round(x).toLocaleString("en-GB"):x>=100?x.toFixed(0):x>=10?x.toFixed(1):x.toFixed(2);
+function sci(x){if(!(x>0))return"0";if(x>=.01)return x.toFixed(3);const e=Math.floor(Math.log10(x));let a=(x/10**e).toFixed(1),b=e;if(a==="10.0"){a="1.0";b=e+1}return a+" · 10⁻"+String(-b).split("").map(c=>"⁰¹²³⁴⁵⁶⁷⁸⁹"[c]).join("")}
+function text(){
+  $("m").value=P.m;$("vm").textContent=P.m.toFixed(2);for(const[a,k]of[["f","f"],["s","s"],["d","d"]])document.querySelectorAll("[data-"+a+"]").forEach(b=>b.setAttribute("aria-pressed",b.dataset[a]===String(P[k])));
+  $("reb").setAttribute("aria-pressed",P.reb);$("reb").textContent="Rule of rebirth: "+(P.reb?"on":"off");$("play").textContent=timer?"Pause":"Play";
+  const al=Z.reduce((a,z)=>a+(z>0),0),rb=red.reduce((a,b)=>a+b,0);
+  $("sN").textContent=n;$("sN2").textContent=over?"all the populations are dead: start again":al<NP?al+" populations alive out of "+NP:P.reb?rb+" populations have just been reborn":"all the populations are alive";
+  $("sM").textContent=isFinite(mu[n])?f1(mu[n]):"–";$("sM2").textContent=P.s==="heavy"?"exact mean: infinite":"exact value "+f1(mean(n))+(P.m<1&&NU?", limit "+f1(yag1):"");
+  if(n===0){$("sR").textContent="–";$("sR2").textContent=P.m<1?"it will tend to "+(P.s==="heavy"?"√m = "+Math.sqrt(P.m).toFixed(3):"m = "+P.m.toFixed(2)):"it will tend to 1"}
+  else{const a=rate.slice(Math.max(1,n-9)),r=a.reduce((x,y)=>x+y,0)/a.length,k=a.length;$("sR").textContent=r.toFixed(3);$("sR2").textContent="over the last "+(k===1?"generation":k+" generations")+", exact "+Math.pow(hn(n)/hn(n-k),1/k).toFixed(3)}
+  $("sH").textContent=sci(est[n]);$("sH2").textContent="exact value "+sci(hn(n));
+  const rows=[["n","Alive after n generations, estimated","Exact","Mean size, observed","Exact"]],st=Math.max(1,Math.ceil(n/12));for(let i=0;i<=n;i+=st)rows.push([i,sci(est[i]),sci(hn(i)),mu[i]>0?f1(mu[i]):"–",P.s==="heavy"?"∞":f1(mean(i))]);
+  const t=$("tab");t.textContent="";rows.forEach((r,i)=>{const tr=t.insertRow();r.forEach(c=>{const e=document.createElement(i?"td":"th");e.textContent=c;tr.appendChild(e)})});
+}
+function paint(){draw1();draw2();draw3();draw4();text()}
+function laws(){X=[1];const s=P.s;P.s="one";yaglom();yag1=NU?NU.mu:NaN;P.s=s;if(s==="heavy")yaglom()}
+let timer=0;function stop(){if(timer){clearInterval(timer);timer=0}}
+const adv=k=>{for(let i=0;i<k&&!over;i++)next();if(over||n>=400)stop();paint()};
+$("play").onclick=()=>{if(timer)stop();else{if(over||n>=400)restart();timer=setInterval(()=>adv(1),260)}paint()};
+$("step").onclick=()=>{stop();adv(1)};$("ten").onclick=()=>{stop();adv(10)};$("again").onclick=()=>{restart();paint()};
+$("reb").onclick=()=>{P.reb=!P.reb;if(over)restart();paint()};
+let pend=0;function later(f){if(pend)cancelAnimationFrame(pend);pend=requestAnimationFrame(()=>{pend=0;f()})}
+$("m").addEventListener("input",e=>{const m=Math.round(100*e.target.value)/100;later(()=>{const k=Math.min(n,60);P.m=m;P.d=m===1?1:0;laws();restart();adv(timer?0:k)})});
+document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{const k=Math.min(n,60);P.f=b.dataset.f;laws();restart();adv(timer?0:k)});
+document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{P.s=b.dataset.s;laws();restart();paint()});
+document.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{P.d=+b.dataset.d;paint()});
+// tooltips
+function tipAt(c,x,rows){const t=c.nextElementSibling;t.textContent="";for(const[l,s]of rows){const d=document.createElement("div"),b=document.createElement("b");b.textContent=s;d.append(b," "+l);t.append(d)}t.style.display="block";
+  const fl=x>c.clientWidth*.6;t.style.left=(c.offsetLeft+x+(fl?-14-t.offsetWidth:14))+"px";t.style.top=(c.offsetTop+16)+"px"}
+const hide=c=>{c.nextElementSibling.style.display="none"};
+$("c1").addEventListener("pointermove",e=>{const c=$("c1"),r=c.getBoundingClientRect(),i=Math.min(GR.C-1,Math.max(0,Math.floor((e.clientX-r.left)/GR.cw)))+GR.C*Math.min(GR.R-1,Math.max(0,Math.floor((e.clientY-r.top)/GR.ch)));
+  tipAt(c,(i%GR.C+.5)*GR.cw,[["population",i+1],["size",Z[i]?Z[i].toLocaleString("en-GB"):"dead"],...(born[i]?[["last rebirth, generation",born[i]]]:[])])});
+$("c2").addEventListener("pointermove",e=>{const c=$("c2"),r=c.getBoundingClientRect(),q=Q.c2,i=Math.max(0,Math.min(HI.B-1,Math.floor((e.clientX-r.left-q.L)/q.w*HI.B))),a=i*HI.w+1,b=(i+1)*HI.w;tipAt(c,q.X(i+.5),[["size",a===b?a:a+" – "+b],["of the living",(100*HI.c[i]).toFixed(1)+"%"],...(HI.e[i]>=0?[["limit law",(100*HI.e[i]).toFixed(1)+"%"]]:[])])});
+$("c3").addEventListener("pointermove",e=>{const c=$("c3"),r=c.getBoundingClientRect(),q=Q.c3,i=Math.max(0,Math.min(q.span,Math.round((e.clientX-r.left-q.L)/q.w*q.span)));tipAt(c,q.X(i),[["generation",i],...(i<=n?[["estimated",sci(est[i])]]:[]),["exact",sci(hn(i))]])});
+$("c4").addEventListener("pointermove",e=>{const c=$("c4"),r=c.getBoundingClientRect(),q=Q.c4,i=Math.max(0,Math.min(q.span,Math.round((e.clientX-r.left-q.L)/q.w*q.span)));tipAt(c,q.X(i),[["generation",i],...(i<=n&&mu[i]>0?[["observed",f1(mu[i])]]:[]),["exact",P.s==="heavy"?"infinite":f1(mean(i))]])});
+for(const id of["c1","c2","c3","c4"])for(const ev of["pointerleave","blur"])$(id).addEventListener(ev,()=>hide($(id)));
+let rz;addEventListener("resize",()=>{clearTimeout(rz);rz=setTimeout(paint,80)});
+matchMedia("(prefers-color-scheme:dark)").addEventListener("change",paint);
+laws();restart();adv(10);
+</script>
+</body>
+</html>
