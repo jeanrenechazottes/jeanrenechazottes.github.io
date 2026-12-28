@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Which dose? The rescue of a population by a resistant mutant</title>
+<!--
+  Experiment 11.1 of the notes "Branching Processes: Extinction, Survival and Growth" (Chapter 11).
+  Self-contained: no library, no network. Open the file in any recent browser.
+  Model: Poisson families. Mean number of children at dose d: mS(d) = 2/(1+d^2) for a sensitive bacterium, mR(d) = 2(1-c)/(1+(d/8)^2) for a
+  resistant one; if the bacteria compete, both are multiplied by exp(-z/K), where z is the size of the population and K = N/log 2.
+  Each child of a sensitive bacterium is resistant with probability mu. Only the mutants born before the end of the thirtieth generation are counted.
+  Probability of resistance: without competition, the exact recursion x -> 1-g(1-(1-mu)x-mu*delta), thirty times; with competition, the Poisson limit for
+  large K (formula (11.8) of the notes). Cultures: the law of M_theta (Theorem 11.3), theta = mu N.
+-->
+<style>
+:root{
+  --surface:#fff; --page:#F7F8FA; --ink:#18202E; --ink2:#5B6576; --rule:#D5DAE2; --grid:#E9ECF1;
+  --blue:#2C5BA8; --red:#C8432B; --good:#E6BD62; --bad:#5B6576; --wash:#EEF3F8;
+}
+@media (prefers-color-scheme:dark){:root{
+  --surface:#161B24; --page:#0F131A; --ink:#E8ECF2; --ink2:#A3ADBD; --rule:#343D4C; --grid:#252C38;
+  --blue:#5E8FDB; --red:#D9654A; --good:#C79A3A; --bad:#7C8798; --wash:#1D2532;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:17px/1.5 Palatino,"Palatino Linotype","Book Antiqua",Georgia,serif}
+main{max-width:1160px;margin:0 auto;padding:28px 20px 60px}
+h1{font-size:29px;line-height:1.2;margin:0 0 8px;text-wrap:balance}
+h2{font:600 15px/1.35 system-ui,sans-serif;margin:0 0 2px}
+p{margin:0 0 12px;max-width:72ch}
+.sub{font:13px/1.45 system-ui,sans-serif;color:var(--ink2);margin:0 0 8px;max-width:none}
+.controls{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:14px 16px;margin:18px 0 14px;font:14px/1.4 system-ui,sans-serif}
+.row{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:end}
+.row label{display:block;flex:1 1 170px;min-width:150px}
+.row label b{font-weight:600;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--blue);margin:6px 0 0;height:22px}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center;color:var(--ink2)}
+button{font:14px system-ui,sans-serif;color:var(--ink);background:var(--surface);border:1px solid var(--rule);border-radius:5px;padding:7px 12px;cursor:pointer;min-height:36px}
+button:hover{background:var(--wash)}
+button[aria-pressed=true]{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+button:focus-visible,input:focus-visible,summary:focus-visible,canvas:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+button.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px;margin:0 0 14px}
+.stat{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:11px 14px;font:13px/1.4 system-ui,sans-serif;color:var(--ink2)}
+.stat strong{display:block;font-size:22px;line-height:1.3;color:var(--ink);font-weight:600}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:14px 16px 12px;min-width:0;position:relative}
+canvas{display:block;width:100%;height:300px;touch-action:pan-y}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font:13px system-ui,sans-serif;color:var(--ink2);margin:0 0 6px;min-height:20px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend em{font-style:normal}
+.legend i{width:20px;height:0;border-top:2px solid;display:inline-block}
+.legend i.box{width:10px;height:10px;border:0}
+.seg{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}
+.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--rule);border-radius:5px;padding:7px 10px;font:12.5px/1.5 system-ui,sans-serif;color:var(--ink2);box-shadow:0 2px 8px rgba(0,0,0,.12);display:none;white-space:nowrap;z-index:2}
+.tip b{color:var(--ink);font-variant-numeric:tabular-nums}
+.ask{margin-top:26px}
+.ask h2{font-size:18px;margin-bottom:8px}
+details{border-top:1px solid var(--rule);padding:10px 0}
+summary{cursor:pointer}
+details p{margin:8px 0 0}
+table{border-collapse:collapse;font:13px system-ui,sans-serif;font-variant-numeric:tabular-nums;margin-top:8px}
+th,td{padding:4px 14px 4px 0;text-align:right;border-bottom:1px solid var(--grid)}
+th{color:var(--ink2);font-weight:600;vertical-align:bottom}
+.tw{overflow-x:auto}
+.foot{font:13px/1.5 system-ui,sans-serif;color:var(--ink2);margin-top:22px}
+sup{line-height:0}
+</style>
+</head>
+<body>
+<main>
+<h1>Which dose?</h1>
+<p>A drug condemns a population of bacteria. From time to time one of them is born resistant, and its line may grow while the others disappear. A mutant whose line lasts is called a <i>saviour</i>. It saves the bacteria, and the treatment has failed. You choose the dose. Before you move anything, guess: is a stronger dose always better?</p>
+
+<div class="controls">
+  <div class="row">
+    <label for="d">Dose, <i>d</i> = <b id="vd"></b><input id="d" type="range" min="-0.7" max="1" step="0.01"></label>
+    <label for="N">Bacteria on the first day, <i>N</i> = <b id="vN"></b><input id="N" type="range" min="4" max="10" step="0.05"></label>
+    <label for="u">Mutation rate, <i>μ</i> = <b id="vu"></b><input id="u" type="range" min="-10" max="-4" step="0.05"></label>
+    <label for="c">Cost of resistance, <i>c</i> = <b id="vc"></b><input id="c" type="range" min="0.02" max="0.4" step="0.01"></label>
+  </div>
+  <div class="row">
+    <div style="flex:1 1 260px"><span id="lm">The bacteria</span><div class="seg" role="group" aria-labelledby="lm" style="margin:6px 0 0"><button data-m="0">ignore one another</button><button data-m="1">compete</button></div></div>
+    <div style="flex:1 1 260px"><span id="lo">On the first day</span><div class="seg" role="group" aria-labelledby="lo" style="margin:6px 0 0"><button data-o="0">all are sensitive</button><button data-o="1">mutants are already there</button></div></div>
+  </div>
+  <div class="presets"><button class="primary" id="draw">Draw again</button><span>Try:</span>
+    <button data-s="0.04,7,-7.9,0.2,0,0">a slow cure</button>
+    <button data-s="0.5,7,-7.9,0.2,0,0">a quick cure</button>
+    <button data-s="-0.11,7,-7,0.2,1,0">too weak a dose</button>
+    <button data-s="0.3,7,-7,0.05,1,1">an old infection</button>
+    <button data-s="0.18,8.38,-8.64,0.2,1,0">Luria and Delbrück</button>
+  </div>
+</div>
+
+<div class="stats" aria-live="polite">
+  <div class="stat">At this dose<strong id="sZone"></strong><span id="sZone2"></span></div>
+  <div class="stat">Mean number of saviours<strong id="sMean"></strong><span id="sMean2"></span></div>
+  <div class="stat">Probability of resistance<strong id="sP"></strong><span id="sP2"></span></div>
+  <div class="stat">In 400 simulated patients<strong id="sS"></strong><span id="sS2"></span></div>
+</div>
+
+<div class="grid">
+  <section class="card">
+    <h2>Twelve patients</h2>
+    <p class="sub">Numbers of bacteria, generation after generation. The scale is logarithmic</p>
+    <div class="legend"><span><i style="border-color:var(--blue)"></i><em>sensitive</em></span><span><i style="border-color:var(--red)"></i><em>resistant, and it lasts</em></span><span><i style="border-color:var(--red);opacity:.4"></i><em>resistant, and it dies out</em></span></div>
+    <canvas id="c1" tabindex="0" role="img" aria-label="Numbers of sensitive and resistant bacteria in twelve patients, generation after generation"></canvas><div class="tip"></div>
+  </section>
+  <section class="card">
+    <h2>The probability of resistance, for every dose</h2>
+    <p class="sub" id="ptext"></p>
+    <div class="legend"><span><i style="border-color:var(--red)"></i><em id="lg1"></em></span><span><i style="border-color:var(--ink2);border-top-style:dashed"></i><em id="lg2"></em></span><span><i class="box" style="background:var(--blue);border-radius:50%"></i><em>simulated patients</em></span></div>
+    <canvas id="c2" tabindex="0" role="img" aria-label="Probability of resistance as a function of the dose"></canvas><div class="tip"></div>
+  </section>
+  <section class="card">
+    <h2>What the drug does to a bacterium alone</h2>
+    <p class="sub">Mean number of children, when nothing else limits it</p>
+    <div class="legend"><span><i style="border-color:var(--blue)"></i><em>sensitive</em></span><span><i style="border-color:var(--red)"></i><em>resistant</em></span><span><i style="border-color:var(--ink2);border-top-style:dashed"></i><em>your dose</em></span></div>
+    <canvas id="c3" tabindex="0" role="img" aria-label="Mean numbers of children of a sensitive and of a resistant bacterium as functions of the dose"></canvas><div class="tip"></div>
+  </section>
+  <section class="card">
+    <h2>Thirty cultures, before any treatment</h2>
+    <p class="sub" id="ctext"></p>
+    <div class="seg"><button id="h0" aria-pressed="true">Mutations at the divisions</button><button id="h1" aria-pressed="false">Resistance induced at the end</button></div>
+    <canvas id="c4" tabindex="0" role="img" aria-label="Numbers of resistant bacteria in thirty parallel cultures"></canvas><div class="tip"></div>
+  </section>
+</div>
+
+<section class="ask">
+  <h2>Five things to try</h2>
+  <details><summary>Let the bacteria ignore one another, all sensitive on the first day, with N = 10⁷ and μ = 10⁻⁷. For which dose does the mutant have one chance out of two? Multiply N by ten and divide μ by ten. What changes?</summary>
+  <p>A dose of 1.66. Nothing changes afterwards, since the number of saviours is nearly a Poisson variable whose mean contains only the product Nμ. The dose counts much more: with a dose of 1.1 resistance is almost certain, and with a dose of 3 its probability is 0.12. As long as the bacteria ignore one another, a stronger dose is always better.</p></details>
+  <details><summary>Now let them compete, and move the dose from one end to the other. Which dose leaves the mutant the smallest chance?</summary>
+  <p>There are two answers. Below 0.5 no mutant can take hold, because the sensitive bacteria leave more children than the mutants and occupy the place, but the infection remains. Above 6.2 nothing grows. The danger is in between, and it is the greatest for a dose of 0.76, a little too weak to cure. It is still 0.30 for a dose of 1.5 and 0.06 for a dose of 3. The distance between the two curves is the protection that the patient owed to the competition.</p></details>
+  <details><summary>Start from “an old infection”. Double the dose, then double it again. Then change the cost of resistance. Which of the two matters more?</summary>
+  <p>With c = 0.05 the probability is 0.98 for a dose of 2 and 0.96 for a dose of 4. It vanishes only above 7.6, where the resistant bacteria decline as well. With c = 0.3 it is 0.55 and 0.29. Of the 3.8 saviours expected at the dose 2, 3.6 were there on the first day, and the treatment does nothing against them except by lowering their chance of success. When resistance costs little, mutants accumulate for a long time before anyone gives the drug.</p></details>
+  <details><summary>Start from “a slow cure”, and look at the first panel. In which generation is the saviour born? When does the number of bacteria begin to increase again?</summary>
+  <p>The saviour that wins is born early, half of the time before the seventh generation. The total number of bacteria begins to increase only around the thirtieth. In between, the patient gets better and better, and the matter is already settled. In nearly half of the patients there is no saviour, and the two cases cannot be distinguished during these twenty-five generations.</p></details>
+  <details><summary>Start from “Luria and Delbrück”, and draw the thirty cultures again several times, under the two hypotheses. What would you have concluded in 1943?</summary>
+  <p>If mutations occur at the divisions, about ten cultures out of thirty contain no resistant bacterium, and the largest number found ranges from fifteen to several hundred. The variance is most often fifteen times the mean, sometimes hundreds of times. If resistance is induced, all the cultures contain nearly the same number, about fifteen, and the variance is close to the mean. One series of cultures is enough to decide. The mean number, on the other hand, would not have decided anything.</p></details>
+  <details><summary>The numbers behind the second panel</summary><div class="tw"><table id="tab"></table></div></details>
+</section>
+
+<p class="foot">The means are 2/(1+d²) and 2(1−c)/(1+(d/8)²). When the bacteria compete, both are multiplied by e<sup>−z/K</sup>, where z is the number of bacteria present, as in Ricker’s model. The treatment lasts as long as the figure, and only the mutants that are born during its first thirty generations are counted. The cultures of the last panel grow from one cell to N by successive doublings. This is a model with one drug and no immune defences, not medical advice. Experiment 11.1 of the lecture notes <i>Branching Processes: Extinction, Survival and Growth</i>, by Jean-René Chazottes.</p>
+</main>
+
+<script>
+"use strict";
+// ------------------------------------------------------------------ random numbers
+let seed=20261227;
+function rng(s){return function(){s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+let U=rng(seed);
+function normal(){let u;do{u=U()}while(u===0);return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*U())}
+function gamma(k){ // Marsaglia--Tsang, shape k>=1, scale 1
+  if(k>1e8)return k+Math.sqrt(k)*normal();
+  const d=k-1/3,c=1/Math.sqrt(9*d);
+  for(;;){let x,v;do{x=normal();v=1+c*x}while(v<=0);v=v*v*v;const u=U();
+    if(u>0&&Math.log(u)<0.5*x*x+d-d*v+d*Math.log(v))return d*v}
+}
+function poisson(l){
+  if(l<=0)return 0;
+  if(l<60){const L=Math.exp(-l);let k=0,q=U();while(q>L){k++;q*=U()}return k}
+  if(l>1e15)return l;
+  return Math.max(0,Math.round(l+Math.sqrt(l)*normal()));
+}
+
+// ------------------------------------------------------------------ the model
+const $=id=>document.getElementById(id);
+const P={d:-.11,N:7,u:-7,c:.2,m:1,o:0};let induced=0,D={};
+const G=30,H=60,S0=Math.log(2);
+const mS=d=>2/(1+d*d),mR=(d,c)=>2*(1-c)/(1+d*d/64);
+const dose=()=>Math.pow(10,P.d),size=()=>Math.round(Math.pow(10,P.N)),rate=()=>Math.pow(10,P.u);
+function surv(m){ // survival probability of a line with Poisson(m) families
+  if(m<=1)return 0;let a=1e-12,b=1;for(let i=0;i<60;i++){const x=(a+b)/2;if(-Math.expm1(-m*x)>x)a=x;else b=x}return(a+b)/2}
+function already(del,c){ // sum over k of 1-b_k(1-delta), families Poisson(1-c)
+  let t=0,u=del;while(u>1e-13){t+=u;u=-Math.expm1(-(1-c)*u)}return t}
+function success(d,c,comp,n){ // densities s_k and success probabilities delta_k, k=0..n
+  const s=new Float64Array(n+1),del=new Float64Array(n+1);
+  if(!comp){del.fill(surv(mR(d,c)));return{s,del}}
+  const T=n+1500,a=new Float64Array(T+1);a[0]=S0;for(let k=0;k<T;k++)a[k+1]=a[k]*mS(d)*Math.exp(-a[k]);
+  let q=1-surv(mR(d,c)*Math.exp(-a[T]));if(mS(d)>1)q=1-surv(mR(d,c)/mS(d));
+  for(let k=T-1;k>=0;k--){q=Math.exp(-mR(d,c)*Math.exp(-a[k])*(1-q));if(k<=n)del[k]=1-q}
+  for(let k=0;k<=n;k++)s[k]=a[k];return{s,del};
+}
+function formula(d,comp){ // mean numbers of saviours, born during the treatment and already there, and the probability of at least one
+  const N=size(),mu=rate(),c=P.c,{s,del}=success(d,c,comp,G);let nw=0,x=0;
+  if(comp){for(let k=1;k<=G;k++)nw+=s[k]*del[k];nw*=N/S0*mu;x=-nw}
+  else{let y=0;for(let k=0;k<G;k++){y=-Math.expm1(-mS(d)*((1-mu)*y+mu*del[0]));nw=nw*mS(d)+mS(d)}nw*=N*mu*del[0];x=N*Math.log1p(-Math.min(y,1-1e-16))}
+  const old=P.o?N*mu*already(del[0],c):0;return{nw,old,p:-Math.expm1(x-old)};
+}
+function binom(n,p){const l=n*p;return Math.min(n,poisson(l))} // p is at most 10^-4
+function before(){ // mutants present on the first day: 400 generations of immigration, families Poisson(1-c)
+  if(!P.o)return 0;const l=size()*rate();let v=poisson(l/P.c);const n=v>1e4?0:Math.ceil(6/P.c);if(l<3)v=0;for(let k=0;k<n;k++)v=poisson((1-P.c)*v)+poisson(l);return v}
+function patient(d,sc,full){ // one history; returns whether a resistant line lasts, and the path if full
+  const comp=P.m,K=size()/S0,mu=rate(),a=mS(d),b=mR(d,P.c);let s=size(),r=before(),won=false;const path=full?[[s,r]]:null;
+  for(let n=1;n<4000;n++){
+    const f=comp?Math.exp(-(s+r)/K):1,k=s>0?poisson(Math.min(1e18,a*f*s)):0,nw=n<=G?binom(k,mu):0;r=(r>0?poisson(Math.min(1e18,b*f*r)):0)+nw;s=k-nw;
+    if(full&&n<=H)path.push([s,r]);
+    if(!won){const e=sc.del[Math.min(n,sc.del.length-1)];if(r>0&&e>0&&r*Math.log1p(-Math.min(e,1-1e-12))<-9.5)won=true}
+    if(full?n>=H&&(won||r===0):won||(r===0&&n>=G))break;
+  }
+  return{won,path};
+}
+function culture(){ // number of mutants in a culture grown from one cell to N
+  const th=rate()*size(),J=Math.floor(P.N/Math.log10(2)+1e-9);if(induced)return poisson(th*J);
+  let m=0;for(let j=0;j<J;j++)m+=Math.pow(2,j)*poisson(th*Math.pow(2,-j));return m}
+let CUR=null;
+function curves(){const key=[P.N,P.u,P.c,P.o].join();if(CUR&&CUR.key===key)return;const x=[],a=[[],[]];for(let i=0;i<=170;i++){const l=-.7+i/100;x.push(l);for(const m of[0,1])a[m].push(formula(Math.pow(10,l),m).p)}CUR={key,x,a}}
+function simulate(){
+  U=rng(seed);const d=dose(),sc=success(d,P.c,P.m,1400);D.f=formula(d,P.m);D.A=[];for(let i=0;i<12;i++)D.A.push(patient(d,sc,true));
+  let w=0;for(let i=0;i<400;i++)w+=patient(d,sc,false).won;D.w=w;D.C=[];for(let i=0;i<30;i++)D.C.push(culture());curves();
+}
+// ------------------------------------------------------------------ plotting
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function plot(id,x0,x1,y0,y1,opt){
+  const c=$(id),r=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1;
+  c.width=Math.round(r.width*dpr);c.height=Math.round(r.height*dpr);
+  const g=c.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);
+  const L=46,R=12,T=8,B=34+(opt.strip||0),w=r.width-L-R,h=r.height-T-B;
+  const X=x=>L+(x-x0)/(x1-x0)*w,Y=y=>T+(y1-y)/(y1-y0)*h;
+  g.font="12px system-ui,sans-serif";g.lineWidth=1;
+  g.textAlign="right";g.textBaseline="middle";
+  for(const[t,s]of opt.yt){g.strokeStyle=css("--grid");g.beginPath();g.moveTo(L,Math.round(Y(t))+.5);g.lineTo(L+w,Math.round(Y(t))+.5);g.stroke();g.fillStyle=css("--ink2");sup(g,s,L-7,Y(t))}
+  g.textAlign="center";g.textBaseline="top";g.fillStyle=css("--ink2");
+  for(const[t,s]of opt.xt)g.fillText(s,X(t),T+h+(opt.strip||0)+5);
+  g.textAlign="right";g.fillText(opt.xl,L+w,T+h+(opt.strip||0)+19);
+  g.strokeStyle=css("--rule");g.beginPath();g.moveTo(L,T+h+.5);g.lineTo(L+w,T+h+.5);g.stroke();
+  return{g,X,Y,L,T,w,h,x0,x1,y0,y1,c};
+}
+function sup(g,s,x,y){ // "10^3" with a true superscript
+  const i=s.indexOf("^");if(i<0){g.fillText(s,x,y);return}
+  const u=s.slice(i+1);g.save();g.font="9.5px system-ui,sans-serif";const wu=g.measureText(u).width;g.fillText(u,x,y-4);g.restore();g.fillText(s.slice(0,i),x-wu,y+1);
+}
+function clipLine(q,pts,color,width,dash,alpha){
+  const g=q.g;g.save();g.beginPath();g.rect(q.L,q.T,q.w,q.h+1);g.clip();
+  g.globalAlpha=alpha||1;g.strokeStyle=color;g.lineWidth=width;g.setLineDash(dash||[]);g.lineJoin="round";g.beginPath();
+  pts.forEach((p,i)=>i?g.lineTo(q.X(p[0]),q.Y(p[1])):g.moveTo(q.X(p[0]),q.Y(p[1])));g.stroke();g.restore();
+}
+
+const dot=(q,x,y,c,R)=>{const g=q.g;g.beginPath();g.arc(q.X(x),q.Y(y),R+2,0,7);g.fillStyle=css("--surface");g.fill();g.beginPath();g.arc(q.X(x),q.Y(y),R,0,7);g.fillStyle=css(c);g.fill()};
+const Q={},LX=[.2,.5,1,2,5,10].map(t=>[Math.log10(t),String(t)]);
+const vert=(q,x,c,dash)=>{const g=q.g;g.strokeStyle=css(c);g.lineWidth=1.4;g.setLineDash(dash||[]);g.beginPath();g.moveTo(q.X(x),q.T);g.lineTo(q.X(x),q.T+q.h);g.stroke();g.setLineDash([])};
+function draw1(){
+  const top=Math.ceil(P.N+.8),yt=[];for(let t=0;t<=top;t+=top>8?2:1)yt.push([t,t?"10^"+t:"1"]);const q=Q.c1=plot("c1",0,H,-.2,top,{yt,xt:[0,10,20,30,40,50,60].map(t=>[t,String(t)]),xl:"generation n"});
+  const seg=(z,c,w,al)=>{let cur=[];const end=()=>{if(cur.length>1)clipLine(q,cur,css(c),w,null,al);else if(cur.length){const g=q.g;g.save();g.globalAlpha=al;g.fillStyle=css(c);g.beginPath();g.arc(q.X(cur[0][0]),q.Y(cur[0][1]),1.6,0,7);g.fill();g.restore()}cur=[]};z.forEach((v,i)=>{if(v>0)cur.push([i,Math.log10(v)]);else end()});end()};
+  for(const a of D.A)seg(a.path.map(z=>z[0]),"--blue",1.4,.8);for(const a of D.A)if(!a.won)seg(a.path.map(z=>z[1]),"--red",1.2,.4);for(const a of D.A)if(a.won)seg(a.path.map(z=>z[1]),"--red",1.7,1);
+}
+function draw2(){
+  const q=Q.c2=plot("c2",-.7,1,-.02,1.04,{yt:[0,.25,.5,.75,1].map(t=>[t,String(t)]),xt:LX,xl:"dose d (logarithmic scale)"});
+  vert(q,P.d,"--rule");clipLine(q,CUR.x.map((x,i)=>[x,CUR.a[1-P.m][i]]),css("--ink2"),1.3,[5,4]);clipLine(q,CUR.x.map((x,i)=>[x,CUR.a[P.m][i]]),css("--red"),2.2);dot(q,P.d,D.w/400,"--blue",4.5);
+}
+function draw3(){
+  const q=Q.c3=plot("c3",-.7,1,0,2.1,{yt:[0,.5,1,1.5,2].map(t=>[t,String(t)]),xt:LX,xl:"dose d (logarithmic scale)"});clipLine(q,[[-.7,1],[1,1]],css("--rule"),1.6);
+  clipLine(q,CUR.x.map(x=>[x,mS(Math.pow(10,x))]),css("--blue"),2.2);clipLine(q,CUR.x.map(x=>[x,mR(Math.pow(10,x),P.c)]),css("--red"),2.2);vert(q,P.d,"--ink2",[5,4]);
+}
+const lev=v=>v>0?1+Math.log10(v):0;
+function draw4(){
+  const top=Math.max(3.2,Math.ceil(lev(Math.max(...D.C))+.2)),yt=[[0,"0"]];for(let t=1;t<=top;t+=top>7?2:1)yt.push([t,t>4?"10^"+(t-1):String(Math.pow(10,t-1))]);
+  const q=Q.c4=plot("c4",.3,30.7,-.12,top,{yt,xt:[1,5,10,15,20,25,30].map(t=>[t,String(t)]),xl:"culture"}),g=q.g,w=Math.max(3,q.w/30-3);
+  D.C.forEach((v,i)=>{const x=q.X(i+1);if(v){g.fillStyle=css("--red");g.fillRect(x-w/2,q.Y(lev(v)),w,q.Y(0)-q.Y(lev(v)))}else{g.strokeStyle=css("--red");g.lineWidth=1.3;g.beginPath();g.arc(x,q.Y(0),2.6,0,7);g.stroke()}});
+}
+const sups=s=>[...String(s)].map(c=>c==="-"?"⁻":"⁰¹²³⁴⁵⁶⁷⁸⁹"[c]).join("");
+const int=x=>Math.round(x).toLocaleString("en-GB").replace(/,/g," ");
+function sci(x){if(x===0)return"0";let e=Math.floor(Math.log10(x)+1e-9),m=x/Math.pow(10,e);if(m>9.95){m=1;e++}if(e>=-2&&e<4)return x>=1000?int(x):x>=10?x.toFixed(1):x>=1?x.toFixed(2):x.toFixed(e===-2?3:2);return(Math.abs(m-1)<.05?"":m.toFixed(1)+" · ")+"10"+sups(e)}
+const pct=p=>p<1e-9?"0":p<.0005?sci(p):p>.9995?"nearly 1":(p<.01?p.toFixed(4):p.toFixed(p<.1||p>.99?3:2));
+function text(){
+  const d=dose(),c=P.c,dst=Math.sqrt(c/(1-c-1/64)),dR=8*Math.sqrt(1-2*c),{nw,old,p}=D.f;
+  $("vd").textContent=d.toFixed(2);$("vN").textContent=sci(size());$("vu").textContent=sci(rate());$("vc").textContent=c.toFixed(2);for(const k of["d","N","u","c"])$(k).value=P[k];
+  document.querySelectorAll("[data-m]").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.m===P.m));document.querySelectorAll("[data-o]").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.o===P.o));
+  const z=d>dR?["Nobody can grow","resistance is no longer enough"]:d>1?["The sensitive disappear","unless a mutant wins the race"]:!P.m?["The infection grows","the dose is too weak to cure"]:d>dst?["Too weak, and dangerous","the sensitive persist, the mutants do better"]:["Too weak to cure","but the mutants cannot take hold"];
+  $("sZone").textContent=z[0];$("sZone2").textContent=z[1];
+  $("sMean").textContent=sci(nw+old);$("sMean2").textContent=P.o?sci(nw)+" born during the treatment, "+sci(old)+" already there":"all of them born during the treatment";
+  $("sP").textContent=pct(p);$("sP2").textContent=P.m?"by formula (11.8) of the notes":"exact, by the generating function";$("sS").textContent=D.w+" resistant";$("sS2").textContent="against "+(400*p).toFixed(400*p<10?1:0)+" expected";
+  $("ptext").textContent="For N = "+sci(size())+", μ = "+sci(rate())+(P.o?", with the mutants of before":", all sensitive on the first day");$("lg1").textContent=P.m?"they compete":"they ignore one another";$("lg2").textContent=P.m?"if they ignored one another":"if they competed";
+  const m=D.C.reduce((a,b)=>a+b,0)/30,v=D.C.reduce((a,b)=>a+(b-m)**2,0)/29,z0=D.C.filter(x=>!x).length;
+  $("ctext").textContent="Resistant bacteria among "+sci(size())+". Mean "+sci(m)+", variance "+sci(v)+", "+z0+" without any";$("h0").setAttribute("aria-pressed",!induced);$("h1").setAttribute("aria-pressed",!!induced);
+  const rows=[["Dose","Sensitive, children","Resistant, children","Probability, ignoring","Probability, competing"]];for(const x of[.25,.5,.6,.7,.8,.9,1,1.2,1.5,2,3,4,5,6,8])rows.push([x,mS(x).toFixed(2),mR(x,c).toFixed(2),pct(formula(x,0).p),pct(formula(x,1).p)]);
+  const t=$("tab");t.textContent="";rows.forEach((w,i)=>{const tr=t.insertRow();w.forEach(s=>{const e=document.createElement(i?"td":"th");e.textContent=s;tr.appendChild(e)})});
+}
+function paint(){draw1();draw2();draw3();draw4()}
+function run(){simulate();text();paint()}
+let pend=0;function later(){if(!pend)pend=requestAnimationFrame(()=>{pend=0;run()})}
+
+// ------------------------------------------------------------------ controls and tooltips
+for(const k of["d","N","u","c"])$(k).addEventListener("input",e=>{P[k]=+e.target.value;later()});
+$("draw").onclick=()=>{seed++;run()};
+document.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{P.m=+b.dataset.m;run()});document.querySelectorAll("[data-o]").forEach(b=>b.onclick=()=>{P.o=+b.dataset.o;run()});
+document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{[P.d,P.N,P.u,P.c,P.m,P.o]=b.dataset.s.split(",").map(Number);run()});
+$("h0").onclick=()=>{induced=0;run()};$("h1").onclick=()=>{induced=1;run()};
+const info={
+  c1:n=>{const a=D.A.map(z=>z.path[n]||[0,0]),m=[...a.map(z=>z[0])].sort((x,y)=>x-y);return[["Generation",n],["Sensitive (median)",int((m[5]+m[6])/2)],["Patients with resistant ones",a.filter(z=>z[1]>0).length],["Largest number of them",int(Math.max(...a.map(z=>z[1])))]]},
+  c2:x=>{const d=Math.pow(10,x);return[["Dose",d.toFixed(2)],["If they compete",pct(formula(d,1).p)],["If they do not",pct(formula(d,0).p)]]},
+  c3:x=>{const d=Math.pow(10,x);return[["Dose",d.toFixed(2)],["Sensitive",mS(d).toFixed(2)],["Resistant",mR(d,P.c).toFixed(2)]]},
+  c4:i=>[["Culture",i],["Resistant bacteria",int(D.C[i-1])]]};
+const paintOne={c1:draw1,c2:draw2,c3:draw3,c4:draw4},at={};
+function show(id,u){
+  const q=Q[id],tip=$(id).nextElementSibling;let v=q.x0+u*(q.x1-q.x0);if(id==="c1"||id==="c4")v=Math.round(v);if(id==="c4")v=Math.min(30,Math.max(1,v));v=Math.min(q.x1,Math.max(q.x0,v));at[id]=v;
+  paintOne[id]();const r=Q[id],x=r.X(v),g=r.g;if(id!=="c4"){g.strokeStyle=css("--ink2");g.lineWidth=1;g.beginPath();g.moveTo(x,r.T);g.lineTo(x,r.T+r.h);g.stroke()}
+  tip.textContent="";for(const[l,s]of info[id](v)){const d=document.createElement("div"),b=document.createElement("b");b.textContent=s;d.append(b," "+l);tip.append(d)}
+  tip.style.display="block";const c=$(id);const left=c.offsetLeft+x+12,flip=x>r.L+r.w*.6;tip.style.left=(flip?left-24-tip.offsetWidth:left)+"px";tip.style.top=(c.offsetTop+14)+"px";
+}
+for(const id in info){const c=$(id),hide=()=>{c.nextElementSibling.style.display="none";delete at[id];paintOne[id]()};
+  c.addEventListener("pointermove",e=>{const r=c.getBoundingClientRect(),q=Q[id];show(id,(e.clientX-r.left-q.L)/q.w)});
+  c.addEventListener("pointerleave",hide);c.addEventListener("blur",hide);
+  c.addEventListener("keydown",e=>{if(e.key!=="ArrowRight"&&e.key!=="ArrowLeft")return;e.preventDefault();const q=Q[id],s=(e.key==="ArrowRight"?1:-1)*(id==="c1"||id==="c4"?1:(q.x1-q.x0)/50);const v=(at[id]===undefined?q.x0-(s>0?s:0):at[id])+s;show(id,(v-q.x0)/(q.x1-q.x0))});}
+let rz;addEventListener("resize",()=>{clearTimeout(rz);rz=setTimeout(paint,80)});
+matchMedia("(prefers-color-scheme:dark)").addEventListener("change",paint);
+run();
+</script>
+</body>
+</html>
