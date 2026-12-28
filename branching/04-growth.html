@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Growth: when is the fate of W sealed?</title>
+<!--
+  Experiment 4.1 of the notes "Branching Processes: Extinction, Survival and Growth" (Chapter 4).
+  Self-contained: no library, no network. Open the file in any recent browser.
+  One population is drawn during N generations, where m^N is about 400. Its first k generations are kept, and the
+  following ones are drawn again 200 times. Forecast (Proposition 4.5): given the first k generations, W has mean
+  Z_k/m^k and variance v Z_k/m^(2k), with v = sigma^2/(m(m-1)). W is approximated by Z_N/m^N.
+-->
+<style>
+:root{
+  --surface:#fff; --page:#F7F8FA; --ink:#18202E; --ink2:#5B6576; --rule:#D5DAE2; --grid:#E9ECF1;
+  --blue:#2C5BA8; --red:#C8432B; --green:#1F917A; --bad:#5B6576; --wash:#EEF3F8;
+}
+@media (prefers-color-scheme:dark){:root{
+  --surface:#161B24; --page:#0F131A; --ink:#E8ECF2; --ink2:#A3ADBD; --rule:#343D4C; --grid:#252C38;
+  --blue:#5E8FDB; --red:#D9654A; --green:#2FA88C; --bad:#7C8798; --wash:#1D2532;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:17px/1.5 Palatino,"Palatino Linotype","Book Antiqua",Georgia,serif}
+main{max-width:1160px;margin:0 auto;padding:28px 20px 60px}
+h1{font-size:29px;line-height:1.2;margin:0 0 8px;text-wrap:balance}
+h2{font:600 15px/1.35 system-ui,sans-serif;margin:0 0 2px}
+p{margin:0 0 12px;max-width:72ch}
+.sub{font:13px/1.45 system-ui,sans-serif;color:var(--ink2);margin:0 0 8px;max-width:none}
+.controls{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:14px 16px;margin:18px 0 14px;font:14px/1.4 system-ui,sans-serif}
+.row{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:end}
+.row label{display:block;flex:1 1 170px;min-width:150px}
+.row label b{font-weight:600;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--blue);margin:6px 0 0;height:22px}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center;color:var(--ink2)}
+button{font:14px system-ui,sans-serif;color:var(--ink);background:var(--surface);border:1px solid var(--rule);border-radius:5px;padding:7px 12px;cursor:pointer;min-height:36px}
+button:hover{background:var(--wash)}
+button[aria-pressed=true]{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+button:focus-visible,input:focus-visible,summary:focus-visible,canvas:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+button.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px;margin:0 0 14px}
+.stat{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:11px 14px;font:13px/1.4 system-ui,sans-serif;color:var(--ink2)}
+.stat strong{display:block;font-size:22px;line-height:1.3;color:var(--ink);font-weight:600}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:14px 16px 12px;min-width:0;position:relative}
+canvas{display:block;width:100%;height:300px;touch-action:pan-y}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font:13px system-ui,sans-serif;color:var(--ink2);margin:0 0 6px;min-height:20px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend em{font-style:normal}
+.legend i{width:20px;height:0;border-top:2px solid;display:inline-block}
+.legend i.box{width:10px;height:10px;border:0}
+.seg{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}
+.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--rule);border-radius:5px;padding:7px 10px;font:12.5px/1.5 system-ui,sans-serif;color:var(--ink2);box-shadow:0 2px 8px rgba(0,0,0,.12);display:none;white-space:nowrap;z-index:2}
+.tip b{color:var(--ink);font-variant-numeric:tabular-nums}
+.ask{margin-top:26px}
+.ask h2{font-size:18px;margin-bottom:8px}
+details{border-top:1px solid var(--rule);padding:10px 0}
+summary{cursor:pointer}
+details p{margin:8px 0 0}
+table{border-collapse:collapse;font:13px system-ui,sans-serif;font-variant-numeric:tabular-nums;margin-top:8px}
+th,td{padding:4px 14px 4px 0;text-align:right;border-bottom:1px solid var(--grid)}
+th{color:var(--ink2);font-weight:600;vertical-align:bottom}
+.tw{overflow-x:auto}
+.foot{font:13px/1.5 system-ui,sans-serif;color:var(--ink2);margin-top:22px}
+sup{line-height:0}
+.two canvas{height:320px}
+#c1{height:400px}
+.part{margin:34px 0 4px;font:600 18px/1.3 system-ui,sans-serif}
+.lead{margin-bottom:12px}
+.fam{display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--ink2);margin-bottom:12px}
+.card.wide{margin-bottom:14px}
+</style>
+</head>
+<body>
+<main>
+<h1>When is the fate of <i>W</i> sealed?</h1>
+<p>A surviving population grows like <i>W m<sup>n</sup></i>, and the number <i>W</i> is random. It depends on all the births, for ever. Yet if you keep the beginning of a history and let chance write the rest again, all the versions soon look alike. A question before you begin: how many generations must be kept before the future is known to within ten per cent? Is it better to wait longer, or to be more numerous?</p>
+
+<div class="controls">
+  <div class="fam" role="group" aria-label="Offspring law"><span>Families:</span>
+    <button data-f="poisson">Poisson</button><button data-f="geometric">geometric</button><button data-f="two">two children or none</button></div>
+  <div class="row">
+    <label for="m">Mean number of children, <i>m</i> = <b id="vm"></b><input id="m" type="range" min="1.1" max="1.9" step="0.05"></label>
+    <label for="k">Generations kept, <i>k</i> = <b id="vk"></b><input id="k" type="range" min="0" max="20" step="1"></label>
+  </div>
+  <div class="presets"><button class="primary" id="replay">Draw the rest again</button><span>Another population:</span>
+    <button id="fresh">any survivor</button><button id="lucky">a lucky one</button><button id="unlucky">an unlucky one</button></div>
+</div>
+
+<div class="stats" aria-live="polite">
+  <div class="stat">Size of generation <span id="sK"></span><strong id="sZ"></strong><span id="sZ2"></span></div>
+  <div class="stat">Forecast of <i>W</i>, given what is kept<strong id="sF"></strong><span id="sF2"></span></div>
+  <div class="stat">Observed on the 200 futures<strong id="sO"></strong><span id="sO2"></span></div>
+  <div class="stat">Share of the chance already spent<strong id="sD"></strong><span id="sD2">of the variance of <i>W</i>, on average over all populations</span></div>
+</div>
+
+<section class="card wide">
+  <h2>One past, two hundred futures</h2>
+  <div class="legend"><span><i style="border-color:var(--blue);border-top-width:3px"></i><em>what is kept</em></span><span><i style="border-color:var(--bad)"></i><em>the futures</em></span><span><i style="border-color:var(--red);border-top-width:3px"></i><em>forecast, ± 2 standard deviations</em></span></div>
+  <canvas id="c1" tabindex="0" role="img" aria-label="The population divided by m to the n, as a function of the generation: the part that is kept and two hundred continuations"></canvas><div class="tip"></div>
+</section>
+<div class="grid two">
+  <section class="card">
+    <h2>The values of <i>W</i></h2>
+    <div class="legend"><span><i class="box" style="background:var(--blue)"></i><em>the 200 futures</em></span><span><i style="border-color:var(--ink2)"></i><em>all survivors, nothing kept</em></span></div>
+    <canvas id="c2" role="img" aria-label="Histogram of W over the two hundred futures, and the law of W among all survivors when nothing is kept"></canvas><div class="tip"></div>
+  </section>
+  <section class="card">
+    <h2>How well is the future known?</h2>
+    <div class="legend"><span><i style="border-color:var(--red)"></i><em>forecast for this population, √(v/Zₖ)</em></span><span><i class="box" style="background:var(--blue);border-radius:50%"></i><em>measured on 200 futures</em></span></div>
+    <canvas id="c3" role="img" aria-label="Relative uncertainty on W as a function of the number of generations kept"></canvas><div class="tip"></div>
+  </section>
+</div>
+
+<section class="ask">
+  <h2>Three things to try</h2>
+  <details><summary>Keep one generation, then two, then four, eight, twelve. What happens to the fan of the futures?</summary>
+  <p>It closes. On average over all populations, the share <i>m</i><sup>−<i>k</i></sup> of the variance of <i>W</i> remains undecided after <i>k</i> generations. For <i>m</i> = 1.5 the first two generations decide more than half of it, and ten generations decide 98%. The population goes on for ever, and nothing that it does afterwards matters much for <i>W</i>.</p></details>
+  <details><summary>Keep the same number of generations for a lucky population and for an unlucky one. Which future is the better known?</summary>
+  <p>That of the lucky one. The relative uncertainty is √(<i>v</i>/<i>Z<sub>k</sub></i>): it depends on the size of the last generation that is kept, and on nothing else. An unlucky population is still small, and it remains longer at the mercy of a few births. Look at the red line of the last panel for each of them. It is the size that counts, not the time.</p></details>
+  <details><summary>Choose geometric families, then “two children or none”, with the same mean. Where is chance the more powerful?</summary>
+  <p>With geometric families, whose variance is much larger. The number <i>v</i> = <i>σ</i>²/(<i>m</i>(<i>m</i> − 1)) says how many individuals are needed: when the population has 100 <i>v</i> members, its future is known to within ten per cent. For <i>m</i> = 1.5 this means 500 members with geometric families, 200 with Poisson families, and 100 with two children or none.</p></details>
+  <details><summary>The numbers behind the last panel</summary><div class="tw"><table id="tab"></table></div></details>
+</section>
+
+<p class="foot">The population is followed until <i>m<sup>n</sup></i> is about 400, and <i>W</i> is replaced by the value of <i>Z<sub>n</sub></i>/<i>m<sup>n</sup></i> at that time, which leaves undecided one four-hundredth of its variance. A “lucky” population is one whose <i>W</i> is among the largest tenth of those of the survivors, and an “unlucky” one among the smallest tenth. Experiment 4.1 of the lecture notes <i>Branching Processes: Extinction, Survival and Growth</i>, by Jean-René Chazottes.</p>
+</main>
+
+<script>
+"use strict";
+let seed=1966;
+function rng(s){return function(){s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+let U=rng(seed);
+function normal(){let u;do{u=U()}while(u===0);return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*U())}
+function gamma(k){ // Marsaglia--Tsang, shape k>=1, scale 1
+  const d=k-1/3,c=1/Math.sqrt(9*d);
+  for(;;){let x,v;do{x=normal();v=1+c*x}while(v<=0);v=v*v*v;const u=U();
+    if(u>0&&Math.log(u)<0.5*x*x+d-d*v+d*Math.log(v))return d*v}
+}
+function poisson(l){
+  if(l<=0)return 0;
+  if(l<60){const L=Math.exp(-l);let k=0,q=U();while(q>L){k++;q*=U()}return k}
+  return Math.max(0,Math.round(l+Math.sqrt(l)*normal()));
+}
+function geometric(m){const u=1-U();return Math.floor(Math.log(u)/Math.log(m/(1+m)))}
+// Laws of mean m: generating function g, its value 1-g(1-x) computed without cancellation, one family, and the sum of z families.
+const F={
+  poisson:{name:"Poisson",col:"--blue",g:(s,m)=>Math.exp(m*(s-1)),h:(x,m)=>-Math.expm1(-m*x),one:m=>poisson(m),sum:(z,m)=>poisson(m*z)},
+  geometric:{name:"geometric",col:"--green",g:(s,m)=>1/(1+m*(1-s)),h:(x,m)=>m*x/(1+m*x),one:m=>geometric(m),sum:(z,m)=>{if(z<=4){let s=0;for(let i=0;i<z;i++)s+=geometric(m);return s}return poisson(m*gamma(z))}},
+  two:{name:"two children or none",col:"--red",g:(s,m)=>1-m/2+m/2*s*s,h:(x,m)=>m*x-m/2*x*x,one:m=>U()<m/2?2:0,sum:(z,m)=>2*binomial(z,m/2)}
+};
+function binomial(n,p){if(n<=200){let k=0;for(let i=0;i<n;i++)if(U()<p)k++;return k}return Math.min(n,Math.max(0,Math.round(n*p+Math.sqrt(n*p*(1-p))*normal())))}
+const P={f:"poisson",m:1.5,k:4},RUNS=200;
+// 1-q: the positive solution of x = 1-g(1-x), by bisection on x -> h(x)/x, which decreases.
+function surv(f,m){if(m<=1)return 0;let a=0,b=1;for(let i=0;i<60;i++){const x=(a+b)/2;if(F[f].h(x,m)>x)a=x;else b=x}return(a+b)/2}
+const $=id=>document.getElementById(id);
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function canvas(id){const c=$(id),r=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1;c.width=Math.round(r.width*dpr);c.height=Math.round(r.height*dpr);const g=c.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);return{g,W:r.width,H:r.height}}
+
+function nice(mx,k){for(let p=1;;p*=10)for(const u of[1,2,5])if(mx/(u*p)<=k)return u*p}
+function frame(id,x0,x1,y0,y1,o){
+  const{g,W,H}=canvas(id),L=o.L||46,T=o.yl?24:12,w=W-L-12,h=H-T-36,lx=o.log?Math.log:x=>x,ly=o.log?Math.log:y=>y;
+  const X=x=>L+(lx(x)-lx(x0))/(lx(x1)-lx(x0))*w,Y=y=>T+(ly(y1)-ly(y))/(ly(y1)-ly(y0))*h;
+  g.font="12px system-ui,sans-serif";g.lineWidth=1;g.textAlign="right";g.textBaseline="middle";
+  for(const[t,s]of o.yt){g.strokeStyle=css("--grid");g.beginPath();g.moveTo(L,Math.round(Y(t))+.5);g.lineTo(L+w,Math.round(Y(t))+.5);g.stroke();g.fillStyle=css("--ink2");g.fillText(s,L-7,Y(t))}
+  g.textAlign="center";g.textBaseline="top";for(const[t,s]of o.xt)g.fillText(s,X(t),T+h+5);g.textAlign="right";g.fillText(o.xl,L+w,T+h+20);
+  g.strokeStyle=css("--rule");g.beginPath();g.moveTo(L,T+h+.5);g.lineTo(L+w,T+h+.5);g.stroke();
+  return{g,X,Y,L,T,w,h,x0,x1};
+}
+const Q={};
+// ------------------------------------------------------------------ the population and its futures
+const sig2=()=>P.f==="poisson"?P.m:P.f==="geometric"?P.m*(1+P.m):P.m*(2-P.m),vW=()=>sig2()/(P.m*(P.m-1));
+let N=15,Z=[],fut=[],Wf=[],base=[],marks=[];
+const Wn=(z,n)=>z/Math.pow(P.m,n);
+function go(z,n){const o=[z];while(n<N){z=z?F[P.f].sum(z,P.m):0;o.push(z);n++}return o}
+function survivor(test){for(let i=0;i<20000;i++){const o=go(1,0),w=Wn(o[N],N);if(o[N]>0&&test(w))return o}return Z}
+function setup(){N=Math.ceil(Math.log(400)/Math.log(P.m));$("k").max=N;if(P.k>N)P.k=N;
+  base=[];for(let i=0;i<6000;i++){const o=go(1,0);if(o[N]>0)base.push(Wn(o[N],N))}base.sort((a,b)=>a-b);marks=[]}
+function futures(){fut=[];Wf=[];for(let i=0;i<RUNS;i++){const o=go(Z[P.k],P.k);fut.push(o);Wf.push(Wn(o[o.length-1],N))}
+  const mu=Wf.reduce((a,b)=>a+b,0)/RUNS,sd=Math.sqrt(Wf.reduce((a,b)=>a+(b-mu)**2,0)/(RUNS-1));O={mu,sd};
+  marks=marks.filter(d=>d.k!==P.k);marks.push({k:P.k,r:mu>0?sd/mu:0,z:Z[P.k],mu,sd})}
+let O={mu:0,sd:0};
+function forecast(k){const w=Wn(Z[k],k),s=Math.sqrt(vW()*Z[k])/Math.pow(P.m,k);return{w,s}}
+function ceiling(){const f=forecast(P.k),a=[...Wf].sort((x,y)=>x-y),q=a[Math.floor(RUNS*.985)];return Math.max(1.5,...Z.map((z,n)=>n<=P.k?Wn(z,n):0),f.w+2.2*f.s,q)*1.06}
+function draw1(){
+  const T=ceiling(),sy=nice(T,6),sx=nice(N,10),xt=[],yt=[];for(let t=0;t<=N;t+=sx)xt.push([t,t]);for(let t=0;t<=T;t+=sy)yt.push([t,+t.toFixed(2)]);
+  const q=Q.c1=frame("c1",0,N*1.04,0,T,{xt,yt,xl:"generation n",yl:"Zₙ/mⁿ"}),g=q.g;
+  g.save();g.beginPath();g.rect(q.L,q.T-2,q.w,q.h+3);g.clip();
+  g.strokeStyle=css("--bad");g.globalAlpha=.28;g.lineWidth=1;for(const o of fut){g.beginPath();o.forEach((z,i)=>{const x=q.X(P.k+i),y=q.Y(Wn(z,P.k+i));i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke()}
+  g.globalAlpha=1;g.strokeStyle=css("--blue");g.lineWidth=3;g.lineJoin="round";g.beginPath();for(let n=0;n<=P.k;n++)n?g.lineTo(q.X(n),q.Y(Wn(Z[n],n))):g.moveTo(q.X(0),q.Y(1));g.stroke();g.restore();
+  const f=forecast(P.k),x=q.X(P.k),y=q.Y(f.w);g.beginPath();g.arc(x,y,7,0,7);g.fillStyle=css("--surface");g.fill();g.beginPath();g.arc(x,y,5.2,0,7);g.fillStyle=css("--blue");g.fill();
+  const X=q.X(N*1.025);g.strokeStyle=css("--red");g.lineWidth=4;g.beginPath();g.moveTo(X,q.Y(Math.max(0,f.w-2*f.s)));g.lineTo(X,q.Y(Math.min(T,f.w+2*f.s)));g.stroke();g.lineWidth=2;g.beginPath();g.moveTo(X-6,q.Y(f.w));g.lineTo(X+6,q.Y(f.w));g.stroke();
+}
+let H={};
+function draw2(){
+  const a=[...base].sort((x,y)=>x-y),T=Math.max(2,a[Math.floor(a.length*.98)],...Wf)*1.02,B=40,h=T/B,c=Array(B).fill(0),d=Array(B).fill(0);
+  const put=(v,o,w)=>{const i=Math.min(B-1,Math.floor(v/h));if(v<=T)o[i]+=w};for(const v of Wf)put(v,c,1/RUNS);for(const v of base)put(v,d,1/base.length);
+  const M=Math.max(...c,...d)*1.08,sy=nice(M*100,5),sx=nice(T,6),yt=[],xt=[];for(let t=0;t<=M*100;t+=sy)yt.push([t/100,+t.toFixed(1)+"%"]);for(let t=0;t<=T;t+=sx)xt.push([t,+t.toFixed(2)]);
+  const q=Q.c2=frame("c2",0,T,0,M,{xt,yt,xl:"value of W",L:50}),g=q.g,W=q.w/B;H={c,d,h};
+  g.fillStyle=css("--blue");for(let i=0;i<B;i++)if(c[i]>0){const x=q.X(i*h)+1,y=q.Y(c[i]);g.fillRect(x,y,Math.max(1,W-2),q.Y(0)-y)}
+  g.strokeStyle=css("--ink2");g.lineWidth=1.6;g.beginPath();for(let i=0;i<B;i++){const y=q.Y(d[i]);i?g.lineTo(q.X(i*h),y):g.moveTo(q.X(0),y);g.lineTo(q.X((i+1)*h),y)}g.stroke();
+}
+function draw3(){
+  const L=[];for(let n=0;n<=N;n++)L.push(Math.sqrt(vW()/Z[n]));let lo=Math.min(...L,...marks.map(d=>d.r>0?d.r:9))*.8,hi=Math.max(...L,...marks.map(d=>d.r))*1.25;const yt=[];
+  for(const t of[.01,.02,.05,.1,.2,.5,1,2,5])if(t>=lo&&t<=hi)yt.push([t,Math.round(t*100)+"%"]);const sx=nice(N,6),xt=[];for(let t=0;t<=N;t+=sx)xt.push([t,t]);
+  const c0=canvas("c3");const q=Q.c3=(()=>{const{g,W,H}=c0,L0=50,T=12,w=W-L0-12,h=H-T-36,X=x=>L0+x/N*w,Y=y=>T+(Math.log(hi)-Math.log(y))/(Math.log(hi)-Math.log(lo))*h;
+    g.font="12px system-ui,sans-serif";g.lineWidth=1;g.textAlign="right";g.textBaseline="middle";for(const[t,s]of yt){g.strokeStyle=css("--grid");g.beginPath();g.moveTo(L0,Math.round(Y(t))+.5);g.lineTo(L0+w,Math.round(Y(t))+.5);g.stroke();g.fillStyle=css("--ink2");g.fillText(s,L0-7,Y(t))}
+    g.textAlign="center";g.textBaseline="top";for(const[t,s]of xt)g.fillText(s,X(t),T+h+5);g.textAlign="right";g.fillText("generations kept, k",L0+w,T+h+20);g.strokeStyle=css("--rule");g.beginPath();g.moveTo(L0,T+h+.5);g.lineTo(L0+w,T+h+.5);g.stroke();return{g,X,Y,L:L0,T,w,h}})(),g=q.g;
+  g.strokeStyle=css("--red");g.lineWidth=2;g.beginPath();L.forEach((y,n)=>n?g.lineTo(q.X(n),q.Y(y)):g.moveTo(q.X(n),q.Y(y)));g.stroke();
+  for(const d of marks){if(!(d.r>0))continue;const x=q.X(d.k),y=q.Y(d.r),r=d.k===P.k?6:4.5;g.beginPath();g.arc(x,y,r+1.6,0,7);g.fillStyle=css("--surface");g.fill();g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=css("--blue");g.fill()}
+}
+const f2=x=>x.toFixed(2),pc=x=>(100*x).toFixed(x<.0995?1:0)+"%";
+function text(){
+  $("m").value=P.m;$("vm").textContent=P.m.toFixed(2);$("k").value=P.k;$("vk").textContent=P.k;document.querySelectorAll("[data-f]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.f===P.f));
+  const f=forecast(P.k),z=Z[P.k];$("sK").textContent=P.k;$("sZ").textContent=z.toLocaleString("en-GB")+(z===1?" individual":" individuals");$("sZ2").textContent="the mean population would have "+Math.pow(P.m,P.k).toFixed(Math.pow(P.m,P.k)<10?1:0);
+  $("sF").textContent=f2(f.w)+" ± "+f2(2*f.s);$("sF2").textContent="relative uncertainty √(v/Z) = "+pc(Math.sqrt(vW()/z))+", with v = "+f2(vW());
+  $("sO").textContent=f2(O.mu)+" ± "+f2(2*O.sd);const dead=Wf.filter(w=>w===0).length;$("sO2").textContent=(dead?dead+(dead===1?" future dies":" futures die")+" out, ":"no future dies out, ")+"relative spread "+pc(O.mu>0?O.sd/O.mu:0);
+  $("sD").textContent=(100*(1-Math.pow(P.m,-P.k))).toFixed(1)+"%";
+  const rows=[["k","Zₖ","Forecast of W","Forecast √(v/Zₖ)","Mean of the futures","Measured spread"]];for(const d of[...marks].sort((a,b)=>a.k-b.k))rows.push([d.k,d.z,f2(Wn(d.z,d.k)),pc(Math.sqrt(vW()/d.z)),f2(d.mu),pc(d.r)]);
+  const t=$("tab");t.textContent="";rows.forEach((r,i)=>{const tr=t.insertRow();r.forEach(c=>{const e=document.createElement(i?"td":"th");e.textContent=c;tr.appendChild(e)})});
+}
+function paint(){draw1();draw2();draw3();text()}
+function run(){U=rng(++seed);futures();paint()}
+function change(test){U=rng(++seed);Z=survivor(test||(()=>true));marks=[];run()}
+let pend=0;function later(f){if(pend)cancelAnimationFrame(pend);pend=requestAnimationFrame(()=>{pend=0;f()})}
+$("replay").onclick=run;$("fresh").onclick=()=>change();
+const quant=p=>base[Math.floor(p*(base.length-1))];$("lucky").onclick=()=>{const c=quant(.9);change(w=>w>=c)};$("unlucky").onclick=()=>{const c=quant(.1);change(w=>w<=c)};
+$("k").addEventListener("input",e=>{P.k=+e.target.value;later(run)});
+$("m").addEventListener("input",e=>{P.m=Math.round(100*e.target.value)/100;later(()=>{U=rng(++seed);setup();change()})});
+document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{P.f=b.dataset.f;U=rng(++seed);setup();change()});
+// tooltips
+function tipAt(c,x,rows){const t=c.nextElementSibling;t.textContent="";for(const[l,s]of rows){const d=document.createElement("div"),b=document.createElement("b");b.textContent=s;d.append(b," "+l);t.append(d)}t.style.display="block";
+  const fl=x>c.clientWidth*.6;t.style.left=(c.offsetLeft+x+(fl?-14-t.offsetWidth:14))+"px";t.style.top=(c.offsetTop+16)+"px"}
+const hide=c=>{c.nextElementSibling.style.display="none"};
+$("c1").addEventListener("pointermove",e=>{const c=$("c1"),r=c.getBoundingClientRect(),q=Q.c1,n=Math.max(0,Math.min(N,Math.round((e.clientX-r.left-q.L)/q.w*N*1.04)));
+  if(n<=P.k)tipAt(c,q.X(n),[["generation",n],["individuals",Z[n].toLocaleString("en-GB")],["divided by the mean",f2(Wn(Z[n],n))]]);
+  else{const v=fut.map(o=>Wn(o[n-P.k],n)).sort((a,b)=>a-b);tipAt(c,q.X(n),[["generation",n],["median future",f2(v[100])],["nine futures out of ten",f2(v[10])+" – "+f2(v[189])]])}});
+$("c2").addEventListener("pointermove",e=>{const c=$("c2"),r=c.getBoundingClientRect(),q=Q.c2,i=Math.max(0,Math.min(39,Math.floor((e.clientX-r.left-q.L)/q.w*40)));tipAt(c,q.X((i+.5)*H.h),[["W",f2(i*H.h)+" – "+f2((i+1)*H.h)],["of the 200 futures",Math.round(H.c[i]*RUNS)],["of all survivors",pc(H.d[i])]])});
+$("c3").addEventListener("pointermove",e=>{const c=$("c3"),r=c.getBoundingClientRect(),q=Q.c3,k=Math.max(0,Math.min(N,Math.round((e.clientX-r.left-q.L)/q.w*N))),d=marks.find(x=>x.k===k);tipAt(c,q.X(k),[["generations kept",k],["individuals",Z[k].toLocaleString("en-GB")],["forecast",pc(Math.sqrt(vW()/Z[k]))],...(d?[["measured",pc(d.r)]]:[])])});
+for(const id of["c1","c2","c3"])for(const ev of["pointerleave","blur"])$(id).addEventListener(ev,()=>hide($(id)));
+$("c1").addEventListener("keydown",e=>{const d=e.key==="ArrowRight"?1:e.key==="ArrowLeft"?-1:0;if(!d)return;e.preventDefault();P.k=Math.max(0,Math.min(N,P.k+d));run()});
+let rz;addEventListener("resize",()=>{clearTimeout(rz);rz=setTimeout(paint,80)});
+matchMedia("(prefers-color-scheme:dark)").addEventListener("change",paint);
+U=rng(seed);setup();change();
+</script>
+</body>
+</html>
