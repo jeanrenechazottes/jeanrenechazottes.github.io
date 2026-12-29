@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How far from criticality? The noise of a chain reaction</title>
+<!--
+  Experiment 10.1 of the notes "Branching Processes: Extinction, Survival and Growth" (Chapter 10).
+  Self-contained: no library, no network. Open the file in any recent browser.
+  Model: a Poisson source; a neutron lives an exponential time of mean tau = 0.1 ms, then it is detected with probability eps, splits a nucleus of uranium 235 with
+  probability p = m/2.414 (multiplicities of Zucker and Holden), or is lost. No delayed neutrons, except in the last panel (six groups of precursors).
+  Measured points: variance over mean of the counts in disjoint windows of length T, minus one. Curve: formula (10.8) of the notes. Automatic estimate of alpha:
+  weighted least squares for the shape 1-(1-exp(-alpha T))/(alpha T), with a free height.
+-->
+<style>
+:root{
+  --surface:#fff; --page:#F7F8FA; --ink:#18202E; --ink2:#5B6576; --rule:#D5DAE2; --grid:#E9ECF1;
+  --blue:#2C5BA8; --red:#C8432B; --good:#E6BD62; --bad:#5B6576; --wash:#EEF3F8;
+}
+@media (prefers-color-scheme:dark){:root{
+  --surface:#161B24; --page:#0F131A; --ink:#E8ECF2; --ink2:#A3ADBD; --rule:#343D4C; --grid:#252C38;
+  --blue:#5E8FDB; --red:#D9654A; --good:#C79A3A; --bad:#7C8798; --wash:#1D2532;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:17px/1.5 Palatino,"Palatino Linotype","Book Antiqua",Georgia,serif}
+main{max-width:1160px;margin:0 auto;padding:28px 20px 60px}
+h1{font-size:29px;line-height:1.2;margin:0 0 8px;text-wrap:balance}
+h2{font:600 15px/1.35 system-ui,sans-serif;margin:0 0 2px}
+p{margin:0 0 12px;max-width:72ch}
+.sub{font:13px/1.45 system-ui,sans-serif;color:var(--ink2);margin:0 0 8px;max-width:none}
+.controls{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:14px 16px;margin:18px 0 14px;font:14px/1.4 system-ui,sans-serif}
+.row{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:end}
+.row label{display:block;flex:1 1 170px;min-width:150px}
+.row label b{font-weight:600;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--blue);margin:6px 0 0;height:22px}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center;color:var(--ink2)}
+button{font:14px system-ui,sans-serif;color:var(--ink);background:var(--surface);border:1px solid var(--rule);border-radius:5px;padding:7px 12px;cursor:pointer;min-height:36px}
+button:hover{background:var(--wash)}
+button[aria-pressed=true]{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+button:focus-visible,input:focus-visible,summary:focus-visible,canvas:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+button.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px;margin:0 0 14px}
+.stat{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:11px 14px;font:13px/1.4 system-ui,sans-serif;color:var(--ink2)}
+.stat strong{display:block;font-size:22px;line-height:1.3;color:var(--ink);font-weight:600}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:14px 16px 12px;min-width:0;position:relative}
+canvas{display:block;width:100%;height:300px;touch-action:pan-y}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font:13px system-ui,sans-serif;color:var(--ink2);margin:0 0 6px;min-height:20px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend em{font-style:normal}
+.legend i{width:20px;height:0;border-top:2px solid;display:inline-block}
+.legend i.box{width:10px;height:10px;border:0}
+.seg{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}
+.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--rule);border-radius:5px;padding:7px 10px;font:12.5px/1.5 system-ui,sans-serif;color:var(--ink2);box-shadow:0 2px 8px rgba(0,0,0,.12);display:none;white-space:nowrap;z-index:2}
+.tip b{color:var(--ink);font-variant-numeric:tabular-nums}
+.ask{margin-top:26px}
+.ask h2{font-size:18px;margin-bottom:8px}
+details{border-top:1px solid var(--rule);padding:10px 0}
+summary{cursor:pointer}
+details p{margin:8px 0 0}
+table{border-collapse:collapse;font:13px system-ui,sans-serif;font-variant-numeric:tabular-nums;margin-top:8px}
+th,td{padding:4px 14px 4px 0;text-align:right;border-bottom:1px solid var(--grid)}
+th{color:var(--ink2);font-weight:600;vertical-align:bottom}
+.tw{overflow-x:auto}
+.foot{font:13px/1.5 system-ui,sans-serif;color:var(--ink2);margin-top:22px}
+sup{line-height:0}
+[hidden]{display:none!important}</style>
+</head>
+<body>
+<main>
+<h1>How far from criticality?</h1>
+<p>A reactor contains a source of neutrons and a detector. Each neutron leaves <i>m</i> others on average, and if <i>m</i> reaches 1 the reaction sustains itself. The detector gives a signal each time it captures a neutron, and this is all that one can hear from outside. Before you move anything, guess: can one find <i>m</i> from these signals, without knowing how strong the source is?</p>
+
+<div class="controls">
+  <div class="row">
+    <label for="m">Children per neutron, <i>m</i> = <b id="vm"></b><input id="m" type="range" min="0.1" max="0.99" step="0.005"></label>
+    <label for="S">Source, neutrons per second: <b id="vS"></b><input id="S" type="range" min="2" max="5" step="0.05"></label>
+    <label for="e">Efficiency of the detector, <i>ε</i> = <b id="ve"></b><input id="e" type="range" min="0.01" max="0.4" step="0.01"></label>
+    <label for="L">Duration of the record: <b id="vL"></b><input id="L" type="range" min="-0.7" max="1.8" step="0.05"></label>
+  </div>
+  <div class="row" id="gr" hidden>
+    <label for="g">Your guess for <i>m</i>: <b id="vg"></b><input id="g" type="range" min="0.1" max="0.99" step="0.005"></label>
+    <div style="align-self:end"><button class="primary" id="rev">Reveal the reactor</button></div>
+  </div>
+  <div class="presets"><button class="primary" id="draw">New record</button><button id="hide">Hide a reactor</button><button id="hear">Listen, slowed down</button><span>Try:</span>
+    <button data-s="0.5,4,0.2,0.7">far from criticality</button>
+    <button data-s="0.95,3,0.2,1.2">close to it</button>
+    <button data-s="0.95,4.3,0.2,0.7">a strong source</button>
+    <button data-s="0.9,3.6,0.02,1.2">a poor detector</button>
+  </div>
+</div>
+
+<div class="stats" aria-live="polite">
+  <div class="stat">The detector counts<strong id="sR"></strong><span id="sR2"></span></div>
+  <div class="stat">Variance over mean<strong id="sV"></strong><span id="sV2"></span></div>
+  <div class="stat">The curve bends at 1/α<strong id="sA"></strong><span id="sA2"></span></div>
+  <div class="stat"><span id="sM0" style="display:contents">m, from the noise alone</span><strong id="sM"></strong><span id="sM2"></span></div>
+</div>
+
+<div class="grid">
+  <section class="card">
+    <h2>What the detector hears</h2>
+    <p class="sub" id="ctext"></p>
+    <canvas id="c1" tabindex="0" role="img" aria-label="Signals of the detector during two hundred milliseconds, on four lines"></canvas><div class="tip"></div>
+  </section>
+  <section class="card">
+    <h2>Feynman’s curve</h2>
+    <p class="sub">Variance over mean, minus one, of the counts in windows of length <i>T</i></p>
+    <div class="legend"><span><i class="box" style="background:var(--blue);border-radius:50%"></i><em>measured on the record</em></span><span><i style="border-color:var(--red)"></i><em id="lg2"></em></span></div>
+    <canvas id="c2" tabindex="0" role="img" aria-label="Excess of the variance over the mean as a function of the length of the windows"></canvas><div class="tip"></div>
+  </section>
+  <section class="card">
+    <h2>Rossi’s curve</h2>
+    <p class="sub">After a signal, how many others per millisecond?</p>
+    <div class="legend"><span><i class="box" style="background:var(--blue)"></i><em>measured</em></span><span><i style="border-color:var(--red)"></i><em id="lg3"></em></span><span><i style="border-color:var(--ink2);border-top-style:dashed"></i><em>the background, other families</em></span></div>
+    <canvas id="c3" tabindex="0" role="img" aria-label="Rate of the signals as a function of the time elapsed since a given signal"></canvas><div class="tip"></div>
+  </section>
+  <section class="card">
+    <h2>If <i>m</i> goes beyond 1</h2>
+    <p class="sub" id="ktext"></p>
+    <label for="k" style="display:block;margin:0 0 6px">A critical reactor receives <i>m</i> − 1 = <b id="vk"></b><input id="k" type="range" min="-0.004" max="0.008" step="0.0002"></label>
+    <div class="legend"><span><i style="border-color:var(--blue)"></i><em>with the delayed neutrons</em></span><span><i style="border-color:var(--red)"></i><em>without them</em></span></div>
+    <canvas id="c4" tabindex="0" role="img" aria-label="Mean number of neutrons during one minute after a change of m, with and without delayed neutrons"></canvas><div class="tip"></div>
+  </section>
+</div>
+
+<section class="ask">
+  <h2>Five things to try</h2>
+  <details><summary>Compare “far from criticality” and “close to it”. The detector counts the same number of signals per second. Look at the first panel, or listen. What is different?</summary>
+  <p>Far from criticality the signals fall like raindrops, a little irregularly. In two hundred milliseconds there are about 800 of them, which come from more than 600 families, and the largest family gives about ten. Close to criticality the number is the same on average, but it comes from a hundred families, and one of them may give two hundred signals in one volley. Between the volleys there are long silences.</p></details>
+  <details><summary>Start from “close to it”, and make the source twenty times stronger. What happens to Feynman’s curve? And to Rossi’s?</summary>
+  <p>Feynman’s curve does not move, because the intensity of the source is not in the formula, and the precision is hardly better although there are twenty times more signals per second. In Rossi’s curve the background is multiplied by twenty and the relatives that stand above it are as many as before. They drown. To hear the families one needs a weak source.</p></details>
+  <details><summary>Hide a reactor. You no longer know m, nor the source, nor the detector. Move your guess until the curve follows the points, then reveal. How precise were you? What helps, a longer record or a better detector?</summary>
+  <p>With m = 0.95 a record of four seconds gives m within about 0.01, and a longer one helps slowly, since the error is divided by two when the duration is multiplied by four. The efficiency matters little here, because the excess is already large with respect to 1. The noise comes from the small number of large families, and a better detector does not add any. With a poor detector and a reactor further from criticality, it is the opposite.</p></details>
+  <details><summary>Start from “a poor detector”. How long must the record be before you can see where the curve bends?</summary>
+  <p>With a third of a second one cannot see the bend, half of the time. With one second one finds m between 0.84 and 0.92 most of the time, and with four seconds between 0.88 and 0.91. A detector that is ten times better gives in one second what this one gives in four.</p></details>
+  <details><summary>In the last panel, increase m − 1 slowly from 0. What happens near 0.0065?</summary>
+  <p>At first the population is multiplied by e in minutes, then in a few seconds (7 s for 0.003, 1.3 s for 0.005). Beyond 0.0065 the prompt neutrons are enough to sustain the reaction, and the time falls to 0.13 s for 0.007 and 0.06 s for 0.008. The delayed neutrons no longer protect anybody. The operator lives between 0 and 0.0065.</p></details>
+  <details><summary>The numbers behind Feynman’s curve</summary><div class="tw"><table id="tab"></table></div></details>
+</section>
+
+<p class="foot">A neutron lives for a tenth of a millisecond on average. The first three panels ignore the delayed neutrons, which would add slower families, and the last one computes means and not a simulation. The vertical bars are two standard errors. Long records of a reactor close to criticality are shortened to keep the page fast, and the duration that is displayed is the one that is used. Experiment 10.1 of the lecture notes <i>Branching Processes: Extinction, Survival and Growth</i>, by Jean-René Chazottes.</p>
+</main>
+
+<script>
+"use strict";
+// ------------------------------------------------------------------ random numbers
+let seed=20261227;
+function rng(s){return function(){s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+let U=rng(seed);
+function normal(){let u;do{u=U()}while(u===0);return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*U())}
+function gamma(k){ // Marsaglia--Tsang, shape k>=1, scale 1
+  if(k>1e8)return k+Math.sqrt(k)*normal();
+  const d=k-1/3,c=1/Math.sqrt(9*d);
+  for(;;){let x,v;do{x=normal();v=1+c*x}while(v<=0);v=v*v*v;const u=U();
+    if(u>0&&Math.log(u)<0.5*x*x+d-d*v+d*Math.log(v))return d*v}
+}
+function poisson(l){
+  if(l<=0)return 0;
+  if(l<60){const L=Math.exp(-l);let k=0,q=U();while(q>L){k++;q*=U()}return k}
+  if(l>1e15)return l;
+  return Math.max(0,Math.round(l+Math.sqrt(l)*normal()));
+}
+
+// ------------------------------------------------------------------ the model (unit of time: the millisecond)
+const $=id=>document.getElementById(id);
+const P={m:.95,S:3,e:.2,L:1.2,g:.7,k:.001};let hidden=0,D={};                      // hidden: 0 no, 1 hidden, 2 revealed
+const TAU=.1,NU=[.0317223,.1717071,.3361991,.3039695,.1269459,.0266793,.0026322,.0001449],NUB=2.414,G2=4.638/2.414,WIN=200;
+const CUM=[];NU.reduce((a,b,i)=>CUM[i]=a+b,0);
+const fam=()=>{const u=U();let k=0;while(k<7&&u>CUM[k])k++;return k};
+const shape=x=>x<1e-4?x/2:1+Math.expm1(-x)/x;
+const excess=(T,m,e)=>e*G2*m/((1-m)*(1-m))*shape((1-m)/TAU*T);
+const src=()=>Math.pow(10,P.S)/1000;                                              // neutrons per millisecond
+function length(){const want=1000*Math.pow(10,P.L);return Math.min(want,1.2e6*(1-P.m)/src(),3e5*(1-P.m)/(src()*P.e))}
+function record(){
+  const m=P.m,e=P.e,p=m/NUB,s=src(),L=length(),W=Math.min(15*TAU/(1-m),L),n=poisson(s*(L+W)),out=[],show=[],st=[];
+  for(let i=0;i<n;i++){st.push(U()*(L+W)-W);
+    while(st.length){let t=st.pop();t-=TAU*Math.log(1-U());if(t>=L)continue;const u=U();
+      if(u<e){if(t>=0){out.push(t);if(t<WIN)show.push([t,i])}}else if(u<e+p)for(let k=fam();k>0;k--)st.push(t)}}
+  const T=Float64Array.from(out).sort();show.sort((a,b)=>a[0]-b[0]);const id=new Map();for(const q of show){if(!id.has(q[1]))id.set(q[1],id.size);q[1]=id.get(q[1])}
+  return{T,L,show,fams:id.size};
+}
+const BL=12;
+function curve(T,L){ // sums for the windows of increasing length, in BL blocks of the record, for the standard errors by the jackknife
+  const o=[],lo=Math.log10(.03),hi=Math.log10(L/60);for(let k=0;k<=15;k++){const w=Math.pow(10,lo+(hi-lo)*k/15),J=Math.floor(L/w),c=new Int32Array(J),n=new Float64Array(BL),s1=new Float64Array(BL),s2=new Float64Array(BL);
+    for(let i=0;i<T.length;i++){const j=Math.floor(T[i]/w);if(j<J)c[j]++}for(let j=0;j<J;j++){const b=Math.min(BL-1,Math.floor(j*BL/J));n[b]++;s1[b]+=c[j];s2[b]+=c[j]*c[j]}o.push({w,J,n,s1,s2})}
+  return o;
+}
+const total=a=>a.reduce((x,y)=>x+y,0);
+function points(S,skip){ // excess of the variance over the mean, without the block number skip
+  const o=[];for(const q of S){let n=total(q.n),a=total(q.s1),b=total(q.s2);if(skip!==undefined){n-=q.n[skip];a-=q.s1[skip];b-=q.s2[skip]}if(!(a>0)||n<3)continue;const mu=a/n,y=(b/n-mu*mu)*n/(n-1)/mu-1;o.push({w:q.w,y,J:q.J,a:mu,se:(1+Math.max(0,y))*Math.sqrt((2+1/mu)/n)})}
+  return o;
+}
+function height(c,al){let a=0,b=0;for(const q of c){const s=shape(al*q.w),w=1/(q.se*q.se);a+=w*q.y*s;b+=w*s*s}return a/b}
+function misfit(c,al){const h=height(c,al);let s=0;for(const q of c){const d=(q.y-h*shape(al*q.w))/q.se;s+=d*d}return s}
+function best(c){let b=[1e99,0];for(let l=Math.log(.05);l<Math.log(14);l+=.01){const s=misfit(c,Math.exp(l));if(s<b[0])b=[s,Math.exp(l)]}return b[1]}
+function estimate(S){ // alpha, with an interval of two standard errors on the logarithm, by the jackknife on the blocks; also the errors of the points
+  const c=points(S);if(c.length<4)return{c,f:null};const al=best(c),lv=[],pt=c.map(()=>[]);for(let b=0;b<BL;b++){const d=points(S,b);if(d.length!==c.length)return{c,f:null};lv.push(Math.log(best(d)));d.forEach((q,i)=>pt[i].push(q.y))}
+  const se=v=>{const m=total(v)/BL;return Math.sqrt((BL-1)/BL*v.reduce((x,y)=>x+(y-m)*(y-m),0))};c.forEach((q,i)=>q.se=Math.max(q.se,se(pt[i])));const e=2.1*se(lv);return{c,f:{al,h:height(c,al),lo:al*Math.exp(-e),hi:al*Math.exp(e)}};
+}
+function rossi(T,L,w){ // rate of the signals at delay t after a given one, 40 bins on [0,w]
+  const n=40,h=new Float64Array(n);let used=0,pairs=0;for(let i=0;i<T.length&&pairs<4e6;i++){if(T[i]>L-w)break;used++;for(let j=i+1;j<T.length;j++){const d=T[j]-T[i];if(d>=w)break;h[Math.floor(d/w*n)]++;pairs++}}
+  return{h:Array.from(h,x=>x/used/(w/n)),w,n};
+}
+const BE=[.000215,.001424,.001274,.002568,.000748,.000273],LA=[.0124,.0305,.111,.301,1.14,3.01],TS=1e-4;
+function kinetics(k){ // roots of the inhour equation and coefficients of n(t)/n(0), from the equilibrium of m=1; time in seconds
+  const m=1+k,f=w=>{let s=TS*w-k;for(let i=0;i<6;i++)s+=m*BE[i]*w/(w+LA[i]);return s},r=[],e=1e-12;
+  const seek=(a,b)=>{for(let i=0;i<200;i++){const c=(a+b)/2;if(f(c)>0)b=c;else a=c}return(a+b)/2};
+  r.push(seek(-LA[0]*(1-e),Math.max(1,k/TS+1)));for(let i=1;i<6;i++)r.push(seek(-LA[i]*(1-e),-LA[i-1]*(1+e)));r.push(seek(-LA[5]-1/TS*(1+m)-10,-LA[5]*(1+e)));
+  return r.map(w=>{let a=TS,b=TS;for(let i=0;i<6;i++){a+=BE[i]/(w+LA[i]);b+=m*BE[i]*LA[i]/((w+LA[i])*(w+LA[i]))}return[w,a/b]});
+}
+const level=(R,t)=>R.reduce((s,[w,c])=>s+c*Math.exp(Math.min(700,w*t)),0);
+const mg=()=>hidden===1?P.g:P.m;                                                  // the m that is used for the red curves
+function simulate(){U=rng(seed);D=record();const z=estimate(curve(D.T,D.L));D.c=z.c;D.f=z.f}
+// ------------------------------------------------------------------ plotting
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function plot(id,x0,x1,y0,y1,opt){
+  const c=$(id),r=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1;
+  c.width=Math.round(r.width*dpr);c.height=Math.round(r.height*dpr);
+  const g=c.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);
+  const L=46,R=12,T=8,B=34+(opt.strip||0),w=r.width-L-R,h=r.height-T-B;
+  const X=x=>L+(x-x0)/(x1-x0)*w,Y=y=>T+(y1-y)/(y1-y0)*h;
+  g.font="12px system-ui,sans-serif";g.lineWidth=1;
+  g.textAlign="right";g.textBaseline="middle";
+  for(const[t,s]of opt.yt){g.strokeStyle=css("--grid");g.beginPath();g.moveTo(L,Math.round(Y(t))+.5);g.lineTo(L+w,Math.round(Y(t))+.5);g.stroke();g.fillStyle=css("--ink2");sup(g,s,L-7,Y(t))}
+  g.textAlign="center";g.textBaseline="top";g.fillStyle=css("--ink2");
+  for(const[t,s]of opt.xt)g.fillText(s,X(t),T+h+(opt.strip||0)+5);
+  g.textAlign="right";g.fillText(opt.xl,L+w,T+h+(opt.strip||0)+19);
+  g.strokeStyle=css("--rule");g.beginPath();g.moveTo(L,T+h+.5);g.lineTo(L+w,T+h+.5);g.stroke();
+  return{g,X,Y,L,T,w,h,x0,x1,y0,y1,c};
+}
+function sup(g,s,x,y){ // "10^3" with a true superscript
+  const i=s.indexOf("^");if(i<0){g.fillText(s,x,y);return}
+  const u=s.slice(i+1);g.save();g.font="9.5px system-ui,sans-serif";const wu=g.measureText(u).width;g.fillText(u,x,y-4);g.restore();g.fillText(s.slice(0,i),x-wu,y+1);
+}
+function clipLine(q,pts,color,width,dash,alpha){
+  const g=q.g;g.save();g.beginPath();g.rect(q.L,q.T,q.w,q.h+1);g.clip();
+  g.globalAlpha=alpha||1;g.strokeStyle=color;g.lineWidth=width;g.setLineDash(dash||[]);g.lineJoin="round";g.beginPath();
+  pts.forEach((p,i)=>i?g.lineTo(q.X(p[0]),q.Y(p[1])):g.moveTo(q.X(p[0]),q.Y(p[1])));g.stroke();g.restore();
+}
+
+const Q={};
+function draw1(){
+  const q=Q.c1=plot("c1",0,50,0,4,{yt:[],xt:[0,10,20,30,40,50].map(t=>[t,String(t)]),xl:"milliseconds; four consecutive lines"}),g=q.g;
+  for(let r=0;r<4;r++){g.strokeStyle=css("--rule");g.lineWidth=1;g.beginPath();g.moveTo(q.X(0),q.Y(3-r+.12));g.lineTo(q.X(50),q.Y(3-r+.12));g.stroke()}
+  g.lineWidth=1.3;for(const[t,i]of D.show){const r=Math.floor(t/50),x=q.X(t-50*r);g.strokeStyle=css(hidden===1?"--ink":i%2?"--red":"--blue");g.beginPath();g.moveTo(x,q.Y(3-r+.12));g.lineTo(x,q.Y(3-r+.72));g.stroke()}
+}
+function draw2(){
+  const a=mg(),al=(1-a)/TAU,pts=D.c,x0=Math.log10(.025),x1=Math.log10(D.L/60)+.05,hh=pts.length?height(pts,al):1,fy=T=>hidden===1?hh*shape(al*T):excess(T,P.m,P.e);
+  let hi=.5;for(const q of pts)hi=Math.max(hi,q.y+2*q.se);hi=Math.max(hi,fy(D.L/60));const y1=Math.ceil(Math.log10(hi)*2)/2+.05,y0=Math.min(-1.5,y1-3.2),yt=[];for(let t=Math.ceil(y0);t<=y1;t++)yt.push([t,t<-3||t>3?"10^"+t:String(+Math.pow(10,t).toPrecision(1))]);
+  const xt=[];for(let t=-1;t<=x1;t++)xt.push([t,String(+Math.pow(10,t).toPrecision(1))]);
+  const q=Q.c2=plot("c2",x0,x1,y0,y1,{yt,xt,xl:"T, in milliseconds (logarithmic scales)"}),g=q.g,line=[];for(let i=0;i<=120;i++){const x=x0+(x1-x0)*i/120;line.push([x,Math.log10(Math.max(1e-9,fy(Math.pow(10,x))))])}clipLine(q,line,css("--red"),2.2);
+  for(const z of pts){const x=q.X(Math.log10(z.w)),lo=Math.log10(Math.max(1e-9,z.y-2*z.se)),up=Math.log10(Math.max(1e-9,z.y+2*z.se));if(up<y0)continue;g.strokeStyle=css("--blue");g.lineWidth=1.3;g.beginPath();g.moveTo(x,q.Y(Math.max(lo,y0)));g.lineTo(x,q.Y(up));g.stroke();if(z.y>0&&Math.log10(z.y)>=y0){g.beginPath();g.arc(x,q.Y(Math.log10(z.y)),3.6,0,7);g.fillStyle=css("--blue");g.fill()}}
+}
+function draw3(){
+  const a=mg(),al=(1-a)/TAU,w=Math.min(4/al,D.L/20);D.r=rossi(D.T,D.L,w);const R=D.T.length/D.L,h=D.r.h,top=Math.max(R*1.3,...h.slice(0,3))*1.08,yt=[];const st=niceStep(top);for(let t=0;t<=top;t+=st)yt.push([t,String(+t.toPrecision(3))]);const xt=[],sx=niceStep(w);for(let t=0;t<=w+1e-9;t+=sx)xt.push([t,String(+t.toPrecision(3))]);
+  const q=Q.c3=plot("c3",0,w,0,top,{yt,xt,xl:"time after a signal, in milliseconds"}),g=q.g;g.fillStyle=css("--blue");g.globalAlpha=.55;for(let i=0;i<40;i++){const x=q.X(i*w/40),x2=q.X((i+1)*w/40);g.fillRect(x+.5,q.Y(Math.min(top,h[i])),x2-x-1,q.Y(0)-q.Y(Math.min(top,h[i])))}g.globalAlpha=1;
+  let amp;if(hidden===1){let u=0,v=0;for(let i=0;i<40;i++){const s=Math.exp(-al*(i+.5)*w/40);u+=(h[i]-R)*s;v+=s*s}amp=u/v}else amp=P.e*G2*P.m/(2*TAU*(1-P.m));
+  clipLine(q,[[0,R],[w,R]],css("--ink2"),1.3,[5,4]);const line=[];for(let i=0;i<=80;i++){const t=w*i/80;line.push([t,R+amp*Math.exp(-al*t)])}clipLine(q,line,css("--red"),2.2);
+}
+function niceStep(x){const p=Math.pow(10,Math.floor(Math.log10(x/3)));for(const k of[1,2,5,10])if(x/(k*p)<=5)return k*p;return 10*p}
+function draw4(){
+  const R=kinetics(P.k),q=Q.c4=plot("c4",-4,60,-1.05,3.05,{yt:[[-1,"0.1"],[0,"1"],[1,"10"],[2,"100"],[3,"1000"]],xt:[0,20,40,60].map(t=>[t,String(t)]),xl:"seconds after the change"});
+  const a=[[-4,0],[0,0]],b=[[-4,0],[0,0]];for(let i=0;i<=400;i++){const t=60*Math.pow(i/400,3);a.push([t,Math.log10(Math.max(1e-12,level(R,t)))]);b.push([t,P.k*t/TS/Math.LN10])}clipLine(q,b,css("--red"),2.0);clipLine(q,a,css("--blue"),2.2);
+}
+const int=x=>Math.round(x).toLocaleString("en-GB").replace(/,/g," ");
+const sec=ms=>ms>=1000?(ms/1000).toFixed(ms<1e4?1:0)+" s":ms.toFixed(ms<10?2:ms<100?1:0)+" ms";
+const num=x=>Math.abs(x)>=100?int(x):Math.abs(x)>=10?x.toFixed(1):x.toFixed(Math.abs(x)<.1?3:2);
+function text(){
+  const h=hidden===1;$("vm").textContent=h?"?":P.m.toFixed(3).replace(/0$/,"");$("vS").textContent=h?"?":int(Math.pow(10,P.S));$("ve").textContent=h?"?":P.e.toFixed(2);$("vL").textContent=sec(D.L);$("vg").textContent=P.g.toFixed(3).replace(/0$/,"");
+  for(const k of["m","S","e","L","g","k"])$(k).value=(h&&(k==="m"||k==="S"||k==="e"))?($(k).min*1+$(k).max*1)/2:P[k];for(const k of["m","S","e"])$(k).disabled=h;$("gr").hidden=!hidden;$("rev").disabled=hidden===2;$("hide").textContent=hidden?"Hide another reactor":"Hide a reactor";
+  $("sR").textContent=int(1000*D.T.length/D.L)+" per second";$("sR2").textContent=int(D.T.length)+" signals in "+sec(D.L);
+  const last=D.c.length?D.c.reduce((a,b)=>Math.abs(b.w-5)<Math.abs(a.w-5)?b:a):null;$("sV").textContent=last?num(1+last.y):"–";$("sV2").textContent=last?"in windows of "+sec(last.w)+" (a Poisson variable has 1)":"no signal";
+  const f=D.f,wide=f&&(f.hi/f.lo>4||f.h<=0),tr=(1-P.m)/TAU;if(h||!f){$("sA").textContent="?";$("sA2").textContent=h?"look where the points bend":"too few signals";$("sM").textContent="?";$("sM2").textContent=h?"move your guess until the red curve follows the points":""}
+  else{$("sA").textContent=wide?"not visible":sec(1/f.al);$("sA2").textContent="the true value is "+sec(1/tr);const mh=x=>Math.max(0,1-x*TAU).toFixed(3);$("sM").textContent=wide?"unknown":mh(f.al);$("sM2").textContent=wide?"the record is too short, or the detector too poor":"between "+mh(f.hi)+" and "+mh(f.lo)+"; the true value is "+P.m.toFixed(3)+(hidden===2?", your guess "+P.g.toFixed(3):"")}
+  $("ctext").textContent=h?"The first "+WIN+" ms of the record, "+D.show.length+" signals":"The first "+WIN+" ms: "+D.show.length+" signals, from "+D.fams+" families. The colour changes with the family";
+  $("lg2").textContent=h?"your guess, with the best height":"Feynman’s formula";$("lg3").textContent=h?"your guess":"formula (10.7)";
+  $("vk").textContent=(P.k>0?"+":P.k<0?"−":"")+Math.abs(P.k).toFixed(4);const R=kinetics(P.k),w=R[0][0];$("ktext").textContent=Math.abs(P.k)<1e-9?"The number of neutrons does not change":P.k>.0065?"The prompt neutrons are enough: multiplied by e every "+(1000/w).toFixed(1)+" ms":(w>0?"Multiplied by e every ":"Divided by e every ")+(1/Math.abs(w)).toFixed(1/Math.abs(w)<10?1:0)+" s. Without delayed neutrons, "+(1000*TS/Math.abs(P.k)).toFixed(0)+" ms";
+  const rows=[["T","Mean count","Variance / mean","Formula"]];for(const q of D.c)rows.push([sec(q.w),num(q.a),num(1+q.y),h?"?":num(1+excess(q.w,P.m,P.e))]);const t=$("tab");t.textContent="";rows.forEach((w,i)=>{const tr=t.insertRow();w.forEach(s=>{const e=document.createElement(i?"td":"th");e.textContent=s;tr.appendChild(e)})});
+}
+function paint(){draw1();draw2();draw3();draw4()}
+function run(){simulate();text();paint()}
+let pend=0;function later(f){if(!pend)pend=requestAnimationFrame(()=>{pend=0;f()})}
+// ------------------------------------------------------------------ sound
+let ac=null,bus=null;
+function hear(){ // the first 200 ms of the record, slowed down forty times
+  try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(bus){bus.disconnect();bus=null;$("hear").textContent="Listen, slowed down";return}
+    const b=ac.createBuffer(1,Math.floor(ac.sampleRate*.012),ac.sampleRate),x=b.getChannelData(0);for(let i=0;i<x.length;i++)x[i]=(Math.random()*2-1)*Math.exp(-i/(ac.sampleRate*.0015));
+    bus=ac.createGain();bus.gain.value=.35;bus.connect(ac.destination);const t0=ac.currentTime+.1,me=bus;for(const[t]of D.show){const s=ac.createBufferSource();s.buffer=b;s.connect(bus);s.start(t0+t*.04)}
+    $("hear").textContent="Stop";setTimeout(()=>{if(bus===me){bus=null;$("hear").textContent="Listen, slowed down"}},WIN*40+300)}catch(e){$("hear").textContent="No sound here"}
+}
+// ------------------------------------------------------------------ controls and tooltips
+for(const k of["m","S","e","L"])$(k).addEventListener("input",e=>{P[k]=+e.target.value;if(hidden===2&&k!=="L")hidden=0;later(run)});
+$("g").addEventListener("input",e=>{P.g=+e.target.value;later(()=>{text();draw2();draw3()})});$("k").addEventListener("input",e=>{P.k=+e.target.value;later(()=>{text();draw4()})});
+$("draw").onclick=()=>{seed++;run()};$("hear").onclick=hear;$("rev").onclick=()=>{hidden=2;text();paint()};
+$("hide").onclick=()=>{seed++;const r=rng((Date.now()^(seed*7919))>>>0);P.m=Math.round((.6+.385*Math.sqrt(r()))*200)/200;P.S=2.9+r();P.e=Math.round(100*(.08+.22*r()))/100;P.g=.7;hidden=1;run()};
+document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{[P.m,P.S,P.e,P.L]=b.dataset.s.split(",").map(Number);hidden=0;run()});
+const info={
+  c1:x=>[["Milliseconds in the line",x.toFixed(1)],["Signals in the four lines",D.show.length]],
+  c2:x=>{const T=Math.pow(10,x),z=D.c.length?D.c.reduce((a,b)=>Math.abs(Math.log10(b.w)-x)<Math.abs(Math.log10(a.w)-x)?b:a):null;const o=[["T",sec(z?z.w:T)]];if(z)o.push(["Excess, measured",num(z.y)],["Windows",int(z.J)]);if(hidden!==1)o.push(["Formula",num(excess(z?z.w:T,P.m,P.e))]);return o},
+  c3:x=>{const i=Math.min(39,Math.max(0,Math.floor(x/D.r.w*40)));return[["Milliseconds after",x.toFixed(2)],["Signals per ms",num(D.r.h[i])],["Background",num(D.T.length/D.L)]]},
+  c4:x=>{const t=Math.max(0,x),R=kinetics(P.k),f=v=>v>1e6?"more than a million":num(v);return[["Seconds",x.toFixed(0)],["With delayed neutrons",f(level(R,t))],["Without",f(Math.exp(Math.min(700,P.k*t/TS)))]]}};
+const paintOne={c1:draw1,c2:draw2,c3:draw3,c4:draw4},at={};
+function show(id,u){
+  const q=Q[id],tip=$(id).nextElementSibling;let v=q.x0+u*(q.x1-q.x0);v=Math.min(q.x1,Math.max(q.x0,v));at[id]=v;
+  paintOne[id]();const r=Q[id],x=r.X(v),g=r.g;g.strokeStyle=css("--ink2");g.lineWidth=1;g.beginPath();g.moveTo(x,r.T);g.lineTo(x,r.T+r.h);g.stroke();
+  tip.textContent="";for(const[l,s]of info[id](v)){const d=document.createElement("div"),b=document.createElement("b");b.textContent=s;d.append(b," "+l);tip.append(d)}
+  tip.style.display="block";const c=$(id);const left=c.offsetLeft+x+12,flip=x>r.L+r.w*.6;tip.style.left=(flip?left-24-tip.offsetWidth:left)+"px";tip.style.top=(c.offsetTop+14)+"px";
+}
+for(const id in info){const c=$(id),hide=()=>{c.nextElementSibling.style.display="none";delete at[id];paintOne[id]()};
+  c.addEventListener("pointermove",e=>{const r=c.getBoundingClientRect(),q=Q[id];show(id,(e.clientX-r.left-q.L)/q.w)});
+  c.addEventListener("pointerleave",hide);c.addEventListener("blur",hide);
+  c.addEventListener("keydown",e=>{if(e.key!=="ArrowRight"&&e.key!=="ArrowLeft")return;e.preventDefault();const q=Q[id],s=(e.key==="ArrowRight"?1:-1)*(q.x1-q.x0)/50;const v=(at[id]===undefined?q.x0-(s>0?s:0):at[id])+s;show(id,(v-q.x0)/(q.x1-q.x0))});}
+let rz;addEventListener("resize",()=>{clearTimeout(rz);rz=setTimeout(paint,80)});
+matchMedia("(prefers-color-scheme:dark)").addEventListener("change",paint);
+run();
+</script>
+</body>
+</html>
